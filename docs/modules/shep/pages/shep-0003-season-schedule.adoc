@@ -420,7 +420,7 @@ Two things in `core/season/` are deliberately *not* interactors:
 
 New exceptions in `core/utils/exceptions.py`: `SeasonAlreadyExists`,
 `SeasonNotFound`, `SlotNotFound`, `SlotAuthorInvalid`, `SlotAlreadyLinked`,
-`SlotIsBusy`, `GameAlreadyInSchedule`. There is no `NotSlotOwner` or
+`SlotIsBusy`, `SlotTooFarFromGame`, `GameAlreadyInSchedule`. There is no `NotSlotOwner` or
 `SlotAlreadyTaken` —
 see <<slot-ownership>>. `SlotAuthorInvalid` covers naming a team you do not
 captain, or naming none at all; `SlotNotFound` covers a date id belonging to
@@ -672,10 +672,19 @@ before or after onto that day; or plan without the schedule.
 in MSK, takes the date for the game's author if it was free, and records
 `slot_game_linked` — plus `slot_moved` when the date actually changed.
 
+*A date may hold a game only near it.* `date_can_hold_game` in `core/season/rules.py`
+is the one rule: the game's start is in the date's year and within
+`SLOT_SUGGEST_WINDOW` of it. A link beyond it is **refused** with
+`SlotTooFarFromGame` (409) before anything is written, rather than linking and
+quietly leaving the date and the game on different days — or in different years.
+A game that has a start but no date to compare yet (`start_at is None`) links
+anywhere; the date stays where it is.
+
 *Keeping it synced.* `PlanGameStartInteractor` gains one dependency,
 `LinkedSlotSync`, applied after a successful re-plan: if the game
 already sits in a date, that date follows the new `start_at` and a `slot_moved`
-change is recorded with the reason `game_rescheduled`. Cancelling a planned
+change is recorded with the reason `game_rescheduled` — as long as
+`date_can_hold_game` allows it; otherwise the game leaves the date (see below). Cancelling a planned
 start unlinks nothing — the date keeps the game, it just has no start to sync
 from. The *suggestion* stays out of `PlanGameStartInteractor`: it is a separate
 read-only interactor the edges call, so no UI decision leaks into the planner.
@@ -715,7 +724,7 @@ than changing them.
 Thin routes following the existing pattern — `@inject`,
 `FromDishka[SomeInteractor]`, `ApiIdentityProvider`, request and response models
 with `.from_core` / `.to_core`. Conflicts map to 409 (`SeasonAlreadyExists`,
-`GameAlreadyInSchedule`).
+`GameAlreadyInSchedule`, `SlotTooFarFromGame`).
 
 On status codes: the api answers most `PermissionsError`s **422** today, and
 `tests/integration/api_full/test_team.py` asserts that on purpose, with
@@ -1003,7 +1012,8 @@ expensive to diagnose, and each has a fast test worth writing alongside it.
 * [x] the CR follow-up: explicit «Привязать / Отвязать» in the game window, and
   a game rescheduled beyond `SLOT_SUGGEST_WINDOW` unlinks itself instead of
   dragging its date (a date dragged into another year would sit in a season
-  that can no longer show it). A regression pass stays tracked as an issue
+  that can no longer show it), and the link itself refuses a date that
+  `date_can_hold_game` rejects. A regression pass stays tracked as an issue
   like #419
 
 === Phase 3 — web UI ⏳
@@ -1126,8 +1136,20 @@ Filled in as the phases land.
   date cross the New Year line and sit in a season that can no longer show it
   honestly. Within `SLOT_SUGGEST_WINDOW` the date still follows the game (a
   small correction replans the same evening); beyond it the game leaves the
-  date — still held by its author, logged as «вне расписания сезона» — and
-  `_follow_game` refuses to drag a date into another year at all.
+  date — still held by its author, logged as «вне расписания сезона».
+* *One rule says when a date may hold a game, and linking obeys it too.* The
+  distance check began as arithmetic inside `LinkedSlotSync`, which left the
+  link path with none: a game could be linked to a date three weeks away and
+  the schedule would show a date that is not where the game is. It is
+  `date_can_hold_game` now, used by both. The year is part of the rule, not an
+  afterthought: 30 December and 2 January are three days apart — inside the
+  window — and the old arithmetic would have moved the date into the next
+  year, out of its season. A link the rule rejects is refused with
+  `SlotTooFarFromGame` (409) instead of linked-and-not-moved; refusing is
+  explicit, and every bot flow lands the date on the game's own day first or
+  offers only dates inside the window, so only the api and a hand-made link
+  can meet it. That also made the year guard in `_follow_game` unreachable, so
+  it is gone.
 
 == Open questions
 

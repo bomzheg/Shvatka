@@ -12,8 +12,10 @@ from __future__ import annotations
 import typing
 from datetime import date, timezone
 
+from aiogram.enums import ButtonStyle
 from aiogram_dialog.api.protocols import DialogManager
 from aiogram_dialog.widgets.kbd import Calendar, CalendarConfig, CalendarScope, CalendarUserConfig
+from aiogram_dialog.widgets.style import Style
 from aiogram_dialog.widgets.text import Text
 
 from shvatka.core.utils.datetime_utils import tz_game
@@ -26,18 +28,17 @@ YEAR_KEY = "year"
 
 
 class SlotDayText(Text):
-    """A day cell: the season's mark for that day, or a plain number."""
+    """A day cell: the season's mark for that day, or a plain number.
 
-    def __init__(self, *, today: bool = False) -> None:
-        super().__init__()
-        self.today = today
+    Today is not bracketed — a cell has room for one mark and a number, and the
+    season's mark is the one worth the room. Telegram colours today instead.
+    """
 
     async def _render_text(self, data: dict, manager: DialogManager) -> str:
         day: date = data["date"]
-        window_data = data.get("data") or {}
-        mark = (window_data.get(MARKS_KEY) or {}).get(day.isoformat())
-        number = f"[{day.day}]" if self.today else str(day.day)
-        return f"{mark}{number}" if mark else number
+        window_data = data.get("data", {})
+        mark = window_data.get(MARKS_KEY, {}).get(day.isoformat())
+        return f"{mark}{day.day}" if mark else str(day.day)
 
 
 class SeasonCalendar(Calendar):
@@ -48,8 +49,12 @@ class SeasonCalendar(Calendar):
         days = views[CalendarScope.DAYS]
         # re-text the base view rather than build one: the library's view
         # classes live in the submodule this module must not import
-        days.date_text = SlotDayText()  # type: ignore[attr-defined]
-        days.today_text = SlotDayText(today=True)  # type: ignore[attr-defined]
+        day_text = SlotDayText()
+        days.date_text = day_text  # type: ignore[attr-defined]
+        days.today_text = day_text  # type: ignore[attr-defined]
+        # today is the coloured button, not a bracketed number: the brackets
+        # cost the room the season's own mark needs
+        days.today_style = Style(ButtonStyle.PRIMARY)  # type: ignore[attr-defined]
         return views
 
     async def _get_user_config(self, data: dict, manager: DialogManager) -> CalendarUserConfig:

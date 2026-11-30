@@ -54,6 +54,24 @@ GAME = dto.Game(
 )
 
 
+def game_starting(start_at: datetime | None) -> dto.Game:
+    return dto.Game(
+        id=GAME.id,
+        author=AUTHOR,
+        name=GAME.name,
+        status=GAME.status,
+        manage_token=GAME.manage_token,
+        start_at=start_at,
+        number=None,
+        results=GAME.results,
+    )
+
+
+def slot_on(season: season_dto.Season, day: date) -> season_dto.Slot:
+    """The date by its day — `publish` stores them sorted, so an index is a guess."""
+    return next(slot for slot in season.slots if slot.slot_date == day)
+
+
 def make_dao(**kwargs) -> FakeSeasonDao:
     return FakeSeasonDao(
         players=[AUTHOR, OTHER, PLAIN],
@@ -446,6 +464,73 @@ async def test_linking_a_game_takes_the_date_for_its_author_and_moves_it():
 
 
 @pytest.mark.asyncio
+async def test_a_game_cannot_be_linked_to_a_date_beyond_the_window():
+    dao, announcer = make_dao(), SeasonAnnouncerMock()
+    season = await publish(dao, announcer)
+    far = slot_on(season, SECOND)  # GAME starts 17.05, this date is 5 June
+
+    with pytest.raises(exceptions.SlotTooFarFromGame):
+        await LinkGameToSlotInteractor(dao=dao, changes=changes_of(dao, announcer))(
+            YEAR, far.id, GAME.id, identity=identity()
+        )
+
+    # refused before anything was written: no owner, no link, no trail
+    slot = await dao.get_slot(far.id)
+    assert slot.game is None
+    assert slot.is_free
+    assert slot.slot_date == SECOND
+    assert dao.changes == []
+    assert announcer.updated == []
+
+
+@pytest.mark.asyncio
+async def test_a_game_can_be_linked_exactly_at_the_edge_of_the_window():
+    dao, announcer = make_dao(), SeasonAnnouncerMock()
+    edge = date(YEAR, 5, 14)  # three days before the start
+    season = await publish(dao, announcer, dates=(edge, SECOND))
+
+    slot = await LinkGameToSlotInteractor(dao=dao, changes=changes_of(dao, announcer))(
+        YEAR, slot_on(season, edge).id, GAME.id, identity=identity()
+    )
+
+    assert slot.game is not None
+    assert slot.slot_date == GAME.start_at.astimezone(tz_game).date()
+
+
+@pytest.mark.asyncio
+async def test_a_game_cannot_be_linked_across_the_new_year_within_the_window():
+    """Three days is inside the window, but 30 December cannot show 2 January."""
+    dao, announcer = make_dao(), SeasonAnnouncerMock()
+    dao.games[GAME.id] = game_starting(datetime(YEAR + 1, 1, 2, 20, tzinfo=tz_game))
+    new_year_eve = date(YEAR, 12, 30)
+    season = await publish(dao, announcer, dates=(new_year_eve, SECOND))
+    slot_id = slot_on(season, new_year_eve).id
+
+    with pytest.raises(exceptions.SlotTooFarFromGame):
+        await LinkGameToSlotInteractor(dao=dao, changes=changes_of(dao, announcer))(
+            YEAR, slot_id, GAME.id, identity=identity()
+        )
+
+    assert (await dao.get_slot(slot_id)).game is None
+    assert dao.changes == []
+
+
+@pytest.mark.asyncio
+async def test_a_game_with_no_start_can_be_linked_to_any_date():
+    """Nothing to compare against: the date stays where it is."""
+    dao, announcer = make_dao(), SeasonAnnouncerMock()
+    dao.games[GAME.id] = game_starting(None)
+    season = await publish(dao, announcer)
+
+    slot = await LinkGameToSlotInteractor(dao=dao, changes=changes_of(dao, announcer))(
+        YEAR, slot_on(season, SECOND).id, GAME.id, identity=identity()
+    )
+
+    assert slot.game is not None
+    assert slot.slot_date == SECOND
+
+
+@pytest.mark.asyncio
 async def test_one_game_sits_in_one_date():
     dao, announcer = make_dao(), SeasonAnnouncerMock()
     season = await publish(dao, announcer)
@@ -615,6 +700,31 @@ async def test_a_replanned_game_in_another_year_unlinks():
     # a season is a year: its schedule must not show a slot from another one
     assert slot.slot_date == GAME.start_at.astimezone(tz_game).date()
     assert slot.game is None
+    assert synced is season_dto.ScheduleStanding.out_of_schedule
+
+
+@pytest.mark.asyncio
+async def test_a_replanned_game_across_the_new_year_unlinks_even_within_the_window():
+    """31 December to 2 January is two days — inside the window, and in another
+    year. Following the game would drag the date out of its season."""
+    dao, announcer = make_dao(), SeasonAnnouncerMock()
+    eve = game_starting(datetime(YEAR, 12, 31, 20, tzinfo=tz_game))
+    dao.games[GAME.id] = eve
+    season = await publish(dao, announcer, dates=(date(YEAR, 12, 30), SECOND))
+    slot_id = slot_on(season, date(YEAR, 12, 30)).id
+    await LinkGameToSlotInteractor(dao=dao, changes=changes_of(dao, announcer))(
+        YEAR, slot_id, GAME.id, identity=identity()
+    )
+    dao.changes.clear()
+
+    synced = await LinkedSlotSync(dao=dao, changes=changes_of(dao, announcer))(
+        game_starting(datetime(YEAR + 1, 1, 2, 20, tzinfo=tz_game)), AUTHOR
+    )
+
+    slot = await dao.get_slot(slot_id)
+    assert slot.slot_date == date(YEAR, 12, 31)  # still in its own year
+    assert slot.game is None
+    assert dao.changes[-1].type == season_dto.ChangeType.slot_game_unlinked
     assert synced is season_dto.ScheduleStanding.out_of_schedule
 
 

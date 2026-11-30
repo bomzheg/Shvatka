@@ -377,6 +377,34 @@ async def test_linking_a_game_takes_the_date_and_syncs_it(
 
 
 @pytest.mark.asyncio
+async def test_linking_a_game_to_a_far_date_is_refused(
+    client: AsyncClient,
+    author_token: Token,
+    game: dto.FullGame,
+    dao: HolderDao,
+    check_dao: HolderDao,
+):
+    await dao.game.set_start_at(game, datetime(YEAR, 5, 17, 20, tzinfo=tz_game))
+    await dao.commit()
+    published = await publish(client, author_token)
+    far = published.json()["slots"][1]  # 5 June: three weeks from the start
+
+    resp = await client.post(
+        f"/seasons/{YEAR}/slots/{far['id']}/game",
+        cookies=auth_cookies(author_token),
+        json={"game_id": game.id},
+        follow_redirects=True,
+    )
+
+    # a conflict the caller resolves by choosing a date near the game
+    assert resp.status_code == 409
+    assert resp.json()["type"] == "SlotTooFarFromGame"
+    slot = await check_dao.season_slot.get_slot(far["id"])
+    assert slot.game is None
+    assert slot.slot_date == SECOND
+
+
+@pytest.mark.asyncio
 async def test_replanning_the_game_drags_its_date_along(
     client: AsyncClient,
     author: dto.Player,

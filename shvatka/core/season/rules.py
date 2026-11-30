@@ -68,6 +68,21 @@ def check_can_take_slot(
             )
 
 
+def date_can_hold_game(
+    slot_date: date, started: date, window: timedelta = SLOT_SUGGEST_WINDOW
+) -> bool:
+    """Whether a game starting on `started` may sit in the date `slot_date`.
+
+    One rule for both directions: a link beyond it is refused, and a re-planned
+    game that has moved beyond it leaves its date. Within the window the date is
+    the same evening, possibly nudged; beyond it, or in another year, the
+    schedule would show a date that is not where the game is — a season is one
+    year, and a date dragged across the New Year line would sit in a season that
+    can no longer show it honestly.
+    """
+    return slot_date.year == started.year and abs((started - slot_date).days) <= window.days
+
+
 def find_slots_near(
     slots: Iterable[season_dto.Slot],
     at: date,

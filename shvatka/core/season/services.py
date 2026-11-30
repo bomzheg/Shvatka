@@ -15,7 +15,7 @@ from typing import Any
 from shvatka.core.models import dto
 from shvatka.core.season import dto as season_dto
 from shvatka.core.season.adapters import SeasonScheduleDao
-from shvatka.core.season.rules import SLOT_SUGGEST_WINDOW
+from shvatka.core.season.rules import date_can_hold_game
 from shvatka.core.utils.datetime_utils import tz_game
 from shvatka.core.views.season import SeasonAnnouncer
 
@@ -66,10 +66,9 @@ class LinkedSlotSync:
     service rather than an interactor precisely so that interactor can depend
     on it: the schedule follows the game, never the other way round.
 
-    Within `SLOT_SUGGEST_WINDOW` the date follows the game: a small correction
-    of the start is the same evening replanned. Beyond it the game leaves the
-    date instead — a season is one year, and a date dragged past the New Year
-    line would sit in a year the season cannot honestly show.
+    While `date_can_hold_game` allows it the date follows the game: a small
+    correction of the start is the same evening replanned. Otherwise the game
+    leaves the date instead — the same rule that refuses to link them.
     """
 
     dao: SeasonScheduleDao
@@ -88,7 +87,7 @@ class LinkedSlotSync:
         season = await self.dao.get_season_by_id(slot.season_id)
         if season is None:
             return season_dto.ScheduleStanding.in_schedule
-        if abs((started - slot.slot_date).days) > SLOT_SUGGEST_WINDOW.days:
+        if not date_can_hold_game(slot.slot_date, started):
             await self._unlink(slot, season, game, actor=actor)
             return season_dto.ScheduleStanding.out_of_schedule
         previous = slot.slot_date

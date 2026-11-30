@@ -17,6 +17,7 @@ from shvatka.core.season.rules import (
     check_can_edit_schedule,
     check_can_take_slot,
     collapse_changes,
+    date_can_hold_game,
     default_slot_dates,
     find_slots_near,
 )
@@ -402,6 +403,17 @@ class LinkGameToSlotInteractor:
                 player=actor, text=f"slot {slot_id} already holds game {slot.game.id}"
             )
         check_can_edit_schedule(actor)
+        if game.start_at is not None and not date_can_hold_game(
+            slot.slot_date, game.start_at.astimezone(tz_game).date()
+        ):
+            # refuse rather than link and leave the date and the game on different
+            # days, or in different years; picking a date near the game is the
+            # caller's to do
+            raise exceptions.SlotTooFarFromGame(
+                player=actor,
+                game=game,
+                text=f"slot {slot_id} on {slot.slot_date} is too far from game {game_id}",
+            )
         if slot.is_free:
             # the date follows the game, so it belongs to whoever wrote it
             await self.dao.take_slot(
@@ -439,11 +451,6 @@ class LinkGameToSlotInteractor:
             return
         started = game.start_at.astimezone(tz_game).date()
         if started == slot.slot_date:
-            return
-        if started.year != season.year:
-            # the date follows the game, but a season is a year: dragging the
-            # date across the New Year line would leave it in a season whose
-            # schedule can no longer show it honestly
             return
         previous = slot.slot_date
         await self.dao.move_slot(slot.id, started)

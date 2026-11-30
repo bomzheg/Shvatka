@@ -17,6 +17,21 @@ class SlotAuthorKind(enum.Enum):
     team = enum.auto()
 
 
+class ScheduleStanding(enum.Enum):
+    """Where a game stands in the season's plan once its start is planned.
+
+    What `LinkedSlotSync` answers, and what the `GAME_PLANED` log line turns
+    into «(вне расписания сезона)». Named rather than a bool because the call
+    site is in another area entirely, where `True` says nothing.
+    """
+
+    in_schedule = enum.auto()
+    """A date of the season holds this game."""
+
+    out_of_schedule = enum.auto()
+    """No date does — there never was one, or the game moved away from it."""
+
+
 class ChangeType(enum.Enum):
     slot_added = enum.auto()
     slot_moved = enum.auto()

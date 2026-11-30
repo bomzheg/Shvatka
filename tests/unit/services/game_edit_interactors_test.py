@@ -11,6 +11,7 @@ from shvatka.core.games.editor_interactors import (
 from shvatka.core.models import dto
 from shvatka.core.models.dto import GameResults, hints
 from shvatka.core.models.enums import GameStatus
+from shvatka.core.season import dto as season_dto
 from shvatka.core.utils import exceptions
 from shvatka.core.utils.datetime_utils import DATETIME_FORMAT, tz_game, tz_utc
 from shvatka.core.views.game import GameLogEvent, GameLogType, GameLogWriter
@@ -219,7 +220,7 @@ async def test_plan_start_of_a_game_in_the_schedule():
         dao=dao,
         scheduler=FakeScheduler(),
         game_log=game_log,
-        slot_sync=SlotSyncMock(in_schedule=True),
+        slot_sync=SlotSyncMock(season_dto.ScheduleStanding.in_schedule),
     )
     start_at = datetime.now(tz=tz_utc) + timedelta(days=1)
 

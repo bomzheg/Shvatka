@@ -31,6 +31,7 @@ from shvatka.core.models import dto, enums
 from shvatka.core.models.dto import hints, scn
 from shvatka.core.players.player import check_allow_be_author
 from shvatka.core.rules.game import check_can_add_file
+from shvatka.core.season import dto as season_dto
 from shvatka.core.season.services import LinkedSlotSync
 from shvatka.core.services.game import (
     cancel_planed_start,
@@ -180,7 +181,7 @@ class PlanGameStartInteractor:
             await plain_start(game, author, start_at, self.dao, self.scheduler)
             # the schedule follows the game, never the other way round — and it
             # is what says whether this start is in the season's plan at all
-            in_schedule = await self.slot_sync(game, author)
+            standing = await self.slot_sync(game, author)
             await self.game_log.log(
                 GameLogEvent(
                     GameLogType.GAME_PLANED,
@@ -188,7 +189,7 @@ class PlanGameStartInteractor:
                         "game": game.name,
                         "at": start_at.astimezone(tz_game).strftime(DATETIME_FORMAT),
                         # the flag travels as data; the Russian belongs to a view
-                        "in_schedule": in_schedule,
+                        "in_schedule": standing is season_dto.ScheduleStanding.in_schedule,
                     },
                 )
             )

@@ -75,22 +75,22 @@ class LinkedSlotSync:
     dao: SeasonScheduleDao
     changes: ScheduleChangeLog
 
-    async def __call__(self, game: dto.Game, actor: dto.Player) -> bool:
-        """Returns whether the game sits in a date — what «вне расписания» reads."""
+    async def __call__(self, game: dto.Game, actor: dto.Player) -> season_dto.ScheduleStanding:
+        """Where the game stands in the plan — what «вне расписания» reads."""
         slot = await self.dao.get_slot_by_game(game.id)
         if slot is None:
-            return False
+            return season_dto.ScheduleStanding.out_of_schedule
         if game.start_at is None:
-            return True
+            return season_dto.ScheduleStanding.in_schedule
         started = game.start_at.astimezone(tz_game).date()
         if started == slot.slot_date:
-            return True
+            return season_dto.ScheduleStanding.in_schedule
         season = await self.dao.get_season_by_id(slot.season_id)
         if season is None:
-            return True
+            return season_dto.ScheduleStanding.in_schedule
         if abs((started - slot.slot_date).days) > SLOT_SUGGEST_WINDOW.days:
             await self._unlink(slot, season, game, actor=actor)
-            return False
+            return season_dto.ScheduleStanding.out_of_schedule
         previous = slot.slot_date
         await self.dao.move_slot(slot.id, started)
         await self.changes.record(
@@ -107,7 +107,7 @@ class LinkedSlotSync:
         )
         await self.dao.commit()
         await self.changes.announce_update(season.year)
-        return True
+        return season_dto.ScheduleStanding.in_schedule
 
     async def _unlink(
         self,

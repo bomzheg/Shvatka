@@ -52,7 +52,7 @@ editor and admin mode are out of scope: nobody is known to use the YAML area,
 the release has its own save, admin edits completed games only.
 
 The backend checks *JSON + loose shape*: a JSON object, `name` a string,
-`levels` a list, size under a cap. Levels, hints and keys are not looked at —
+`levels` a list, the request body at most *1 MiB* (413 above it). Levels, hints and keys are not looked at —
 that is what makes it a draft. No adaptix model for the payload: a new editor
 field must not need a backend change.
 
@@ -96,9 +96,22 @@ as missing in the editor.
 
 === Transport: REST now, websocket later
 
-`GET / PUT / DELETE /games/my/{id}/draft`. The UI PUTs debounced after a few
-seconds of idle. A websocket is phase 2, to be justified by live multi-editor
+`GET / PUT / DELETE /games/my/{id}/draft`. The UI PUTs after *3 s* without
+edits (debounced; a pending write is flushed on «Сохранить» and on leaving). A websocket is phase 2, to be justified by live multi-editor
 use; the version lock above is what it would build on.
+
+=== «Мои игры» marks games with a draft
+
+`GET /games/my` answers with a games-subdomain `MyGame` response: the fields of
+`shared.Game` plus `draft_updated_at` (`null` when there is no draft). The
+draft stays out of `dto.Game` and `shared.Game`, which every other edge uses;
+`MyGamesInteractor` reads the timestamps for the listed ids in one query
+through the draft dao and the route zips them in. The list shows a «черновик ·
+hh:mm» chip on such games.
+
+A local-only copy (the offline fallback below) is marked too: the list looks up
+`shvatka.draft.<id>` for each game and shows «черновик на этом устройстве», so a
+draft that never reached the server is not forgotten.
 
 === Editor behaviour
 
@@ -157,11 +170,12 @@ the server cannot be reached.
 | Phase | Content | Status
 
 | 1 | Engine: table, `GameDraftDao`, Get/Save/Discard interactors, routes,
-      `scenario_version` bumps, draft cleared on save; integration + unit tests
+      `scenario_version` bumps, draft cleared on save, `draft_updated_at` in
+      `GET /games/my`; integration + unit tests
   | ⏳ not started
 | 2 | UI: `ConstructorService` draft calls, `isProtectedUrl`, debounced
       autosave, banner, conflict dialog, guard change, localStorage
-      fallback with retry and sync; specs
+      fallback with retry and sync, draft chip in «Мои игры»; specs
   | ⏳ not started
 | 3 | Websocket channel for live editing, if wanted
   | ⏳ not started
@@ -169,5 +183,5 @@ the server cannot be reached.
 
 == Open questions
 
-* Debounce interval and payload size cap (proposal: 3 s idle, 1 MiB).
-* Should the games list («Мои игры») mark games that have an unsaved draft?
+None at the moment. Settled while drafting: 3 s debounce, 1 MiB cap, drafts
+marked in «Мои игры».

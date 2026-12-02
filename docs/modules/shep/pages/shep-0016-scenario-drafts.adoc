@@ -1,0 +1,187 @@
+= SHEP-0016 — Scenario drafts on the server
+:navtitle: SHEP-0016 Scenario drafts
+
+[cols="1,4"]
+|===
+| SHEP | 0016
+| Title | Scenario drafts on the server
+| Status | `Draft`
+| Created | 2026-12-02
+| Updated | 2026-12-02
+| Related | shvatka-ui issue #213
+|===
+
+== Summary
+
+The web constructor keeps unsaved edits only in browser memory; a closed tab,
+a crash or a scenario that does not validate yet loses them. The editor will
+autosave what the author typed — valid JSON, not a valid scenario — into a
+per-game draft on the server, and reopen it next time. Writing to the levels
+tables stays an explicit, validated «Сохранить».
+
+== Context
+
+* `game-editor.component.ts` holds the working copy in memory; the only
+  protection is `beforeunload` + `gameEditorUnsavedChangesGuard`.
+* `save()` refuses to send anything until `validateScenario` passes, so a
+  half-written level cannot be kept at all.
+* `PUT /games/my/{id}/scenario` → `update_game_scenario`
+  (`core/services/game.py`) parses strictly, `unlink_all`s and upserts levels.
+  It is the one path into the tables from the web; the bot and zip import
+  write the same tables by their own paths.
+* There is no websocket in the engine today.
+
+== Decision
+
+=== A draft is the form, as typed, one per game
+
+New table `game_drafts`:
+
+[cols="1,3"]
+|===
+| `game_id` | PK, FK `games.id` `ON DELETE CASCADE`
+| `payload` | JSONB — `buildScenario()` output (name + levels), unvalidated
+| `version` | int, starts at 1, +1 on every write (optimistic lock)
+| `base_scenario_version` | `games.scenario_version` the draft was started from
+| `updated_at` | timestamptz
+| `updated_by` | FK `players.id`
+|===
+
+Only the scenario form and the game name. The YAML text area, the release
+editor and admin mode are out of scope: nobody is known to use the YAML area,
+the release has its own save, admin edits completed games only.
+
+The backend checks *JSON + loose shape*: a JSON object, `name` a string,
+`levels` a list, the request body at most *1 MiB* (413 above it). Levels, hints and keys are not looked at —
+that is what makes it a draft. No adaptix model for the payload: a new editor
+field must not need a backend change.
+
+=== Tables change only on «Сохранить»
+
+Autosave never touches `levels`/`level_files`. The existing validated
+`PUT /scenario` is still the only way in; on success it deletes the draft in
+the same transaction. No auto-promotion, no background job.
+
+=== Optimistic lock: version and timestamp
+
+`PUT /draft` carries the `version` it was based on. A mismatch → 409
+(`DraftConflict`) whose body carries the server's `version`, `updated_at`, so
+the UI can show «Черновик изменён в другой вкладке в hh:mm» and offer
+reload / overwrite. Overwrite is a PUT with the fresh version.
+
+=== Stale base: the tables moved under the draft
+
+`games.scenario_version` (new int column) is bumped by every write to the
+scenario tables: `update_game_scenario`, `upsert_game` (zip / bot upload),
+`AdminUpdateGameScenarioInteractor`, and the bot's per-level edits. When the
+draft's `base_scenario_version` differs, the editor's banner says the scenario
+was changed elsewhere and «Сохранить» asks before overwriting.
+
+=== Who and when
+
+Author only (`check_allow_be_author`, `get_by_id(author=...)`), same as the
+scenario save. Writes are refused where `check_game_editable` refuses; a draft
+that exists is still readable and deletable in any status.
+
+=== Lives until saved or discarded
+
+No expiry, no schedule. Removed on a successful save, on «Сбросить черновик»,
+or with the game.
+
+=== Files
+
+A draft is not a file reference. `DeleteGameFileInteractor` and the SHEP-0006
+sweep ignore `game_drafts`; a draft pointing at a deleted guid shows the file
+as missing in the editor.
+
+=== Transport: REST now, websocket later
+
+`GET / PUT / DELETE /games/my/{id}/draft`. The UI PUTs after *3 s* without
+edits (debounced; a pending write is flushed on «Сохранить» and on leaving). A websocket is phase 2, to be justified by live multi-editor
+use; the version lock above is what it would build on.
+
+=== «Мои игры» marks games with a draft
+
+`GET /games/my` answers with a games-subdomain `MyGame` response: the fields of
+`shared.Game` plus `draft_updated_at` (`null` when there is no draft). The
+draft stays out of `dto.Game` and `shared.Game`, which every other edge uses;
+`MyGamesInteractor` reads the timestamps for the listed ids in one query
+through the draft dao and the route zips them in. The list shows a «черновик ·
+hh:mm» chip on such games.
+
+A local-only copy (the offline fallback below) is marked too: the list looks up
+`shvatka.draft.<id>` for each game and shows «черновик на этом устройстве», so a
+draft that never reached the server is not forgotten.
+
+=== Editor behaviour
+
+* On open: a draft exists → load it, banner «Черновик от hh:mm» (+ stale-base
+  warning) with «Сбросить черновик».
+* Status line: «Черновик сохранён · hh:mm» / «Сохраняется…» / «Не удалось
+  сохранить черновик».
+* Leave guard and `beforeunload` fire only while a draft write is pending or
+  failed — a synced draft is safe to leave.
+
+=== The backend is unreachable: fall back to localStorage
+
+The server is the home of a draft; `localStorage` is only where it waits while
+the server cannot be reached.
+
+* *Unreachable* means no answer at all (network error, status 0) or a 5xx /
+  gateway error. A 4xx is an answer — 409 goes to the conflict dialog, 401 to
+  the login form, 403/422 to the snackbar — and is never papered over locally.
+* The editor then writes `{payload, base_version, saved_at}` under
+  `shvatka.draft.<gameId>`, where `base_version` is the server draft version
+  the edits started from. Status line: «Нет связи — черновик сохранён на этом
+  устройстве · hh:mm».
+* It keeps retrying with backoff (and on `online` / tab focus). The first
+  successful PUT carries `base_version` as the lock, so the ordinary 409 path
+  covers "someone wrote the server draft meanwhile". On success the local copy
+  is removed.
+* On open, a local copy for the game wins over a draft whose `version` equals
+  its `base_version` (it is the same draft, further along) and is pushed at
+  once; otherwise both are offered side by side, with their timestamps.
+* A local copy is a saved copy *on this device*: leaving the page does not
+  prompt for it. Only a write that reached neither the server nor
+  `localStorage` (quota, private mode) keeps the leave guard up.
+* Logging out removes the local copies — another account may use the browser
+  next.
+
+=== Alternatives
+
+* *localStorage as the only store* — per-device, lost across devices and the
+  Telegram Mini App; the issue asks for the backend. Kept only as the offline
+  fallback above.
+* *Auto-promote valid drafts* — rewrites levels on every keystroke burst and
+  makes the bot see half-finished edits.
+* *Typed draft DTO* — couples every editor field to a backend release.
+
+== Consequences
+
+* A migration: `game_drafts` table, `games.scenario_version` column.
+* Every scenario-writing path must bump `scenario_version`; a forgotten one
+  only weakens the stale warning, it loses no data.
+* New AGENTS.md rule: a draft is never validated as a scenario; the tables are.
+
+== Phases and status
+
+[cols="1,4,2",options="header"]
+|===
+| Phase | Content | Status
+
+| 1 | Engine: table, `GameDraftDao`, Get/Save/Discard interactors, routes,
+      `scenario_version` bumps, draft cleared on save, `draft_updated_at` in
+      `GET /games/my`; integration + unit tests
+  | ⏳ not started
+| 2 | UI: `ConstructorService` draft calls, `isProtectedUrl`, debounced
+      autosave, banner, conflict dialog, guard change, localStorage
+      fallback with retry and sync, draft chip in «Мои игры»; specs
+  | ⏳ not started
+| 3 | Websocket channel for live editing, if wanted
+  | ⏳ not started
+|===
+
+== Open questions
+
+None at the moment. Settled while drafting: 3 s debounce, 1 MiB cap, drafts
+marked in «Мои игры».

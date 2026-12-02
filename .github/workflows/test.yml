@@ -17,6 +17,7 @@ jobs:
       github.event_name != 'pull_request'
       || github.event.pull_request.head.repo.fork
       || !(startsWith(github.head_ref, 'claude/')
+      || startsWith(github.head_ref, 'ccr-')
       || startsWith(github.head_ref, 'codex/')
       || startsWith(github.head_ref, 'feature/')
       || startsWith(github.head_ref, 'tech/')
@@ -47,6 +48,7 @@ jobs:
       github.event_name != 'pull_request'
       || github.event.pull_request.head.repo.fork
       || !(startsWith(github.head_ref, 'claude/')
+      || startsWith(github.head_ref, 'ccr-')
       || startsWith(github.head_ref, 'codex/')
       || startsWith(github.head_ref, 'feature/')
       || startsWith(github.head_ref, 'tech/')
@@ -128,6 +130,7 @@ jobs:
       github.event_name != 'pull_request'
       || github.event.pull_request.head.repo.fork
       || !(startsWith(github.head_ref, 'claude/')
+      || startsWith(github.head_ref, 'ccr-')
       || startsWith(github.head_ref, 'codex/')
       || startsWith(github.head_ref, 'feature/')
       || startsWith(github.head_ref, 'tech/')

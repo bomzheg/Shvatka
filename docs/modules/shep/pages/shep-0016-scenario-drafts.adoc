@@ -109,10 +109,36 @@ use; the version lock above is what it would build on.
 * Leave guard and `beforeunload` fire only while a draft write is pending or
   failed — a synced draft is safe to leave.
 
+=== The backend is unreachable: fall back to localStorage
+
+The server is the home of a draft; `localStorage` is only where it waits while
+the server cannot be reached.
+
+* *Unreachable* means no answer at all (network error, status 0) or a 5xx /
+  gateway error. A 4xx is an answer — 409 goes to the conflict dialog, 401 to
+  the login form, 403/422 to the snackbar — and is never papered over locally.
+* The editor then writes `{payload, base_version, saved_at}` under
+  `shvatka.draft.<gameId>`, where `base_version` is the server draft version
+  the edits started from. Status line: «Нет связи — черновик сохранён на этом
+  устройстве · hh:mm».
+* It keeps retrying with backoff (and on `online` / tab focus). The first
+  successful PUT carries `base_version` as the lock, so the ordinary 409 path
+  covers "someone wrote the server draft meanwhile". On success the local copy
+  is removed.
+* On open, a local copy for the game wins over a draft whose `version` equals
+  its `base_version` (it is the same draft, further along) and is pushed at
+  once; otherwise both are offered side by side, with their timestamps.
+* A local copy is a saved copy *on this device*: leaving the page does not
+  prompt for it. Only a write that reached neither the server nor
+  `localStorage` (quota, private mode) keeps the leave guard up.
+* Logging out removes the local copies — another account may use the browser
+  next.
+
 === Alternatives
 
-* *localStorage draft* — per-device, lost across devices/Telegram Mini App;
-  the issue asks for the backend.
+* *localStorage as the only store* — per-device, lost across devices and the
+  Telegram Mini App; the issue asks for the backend. Kept only as the offline
+  fallback above.
 * *Auto-promote valid drafts* — rewrites levels on every keystroke burst and
   makes the bot see half-finished edits.
 * *Typed draft DTO* — couples every editor field to a backend release.
@@ -134,7 +160,8 @@ use; the version lock above is what it would build on.
       `scenario_version` bumps, draft cleared on save; integration + unit tests
   | ⏳ not started
 | 2 | UI: `ConstructorService` draft calls, `isProtectedUrl`, debounced
-      autosave, banner, conflict dialog, guard change; specs
+      autosave, banner, conflict dialog, guard change, localStorage
+      fallback with retry and sync; specs
   | ⏳ not started
 | 3 | Websocket channel for live editing, if wanted
   | ⏳ not started

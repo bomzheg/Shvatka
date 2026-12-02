@@ -2,12 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from shvatka.core.games.drafts import (
-    GameDraft,
-    GameDraftState,
-    check_draft_payload,
-    check_draft_version,
-)
+from shvatka.core.games.drafts import DraftWrite, GameDraft, GameDraftState
 from shvatka.core.utils.exceptions import GameDraftNotCorrect
 
 
@@ -32,7 +27,7 @@ def make_draft(base_scenario_version: int) -> GameDraft:
     ],
 )
 def test_draft_payload_loose_shape_accepted(payload: dict):
-    assert check_draft_payload(payload) is payload
+    assert DraftWrite(payload=payload, version=0, base_scenario_version=1).payload is payload
 
 
 @pytest.mark.parametrize(
@@ -49,13 +44,14 @@ def test_draft_payload_loose_shape_accepted(payload: dict):
 )
 def test_draft_payload_without_shape_refused(payload: object):
     with pytest.raises(GameDraftNotCorrect):
-        check_draft_payload(payload)
+        DraftWrite(payload=payload, version=0, base_scenario_version=1)
 
 
 def test_negative_version_refused():
-    check_draft_version(0)
+    payload = {"name": "g", "levels": []}
+    DraftWrite(payload=payload, version=0, base_scenario_version=1)
     with pytest.raises(GameDraftNotCorrect):
-        check_draft_version(-1)
+        DraftWrite(payload=payload, version=-1, base_scenario_version=1)
 
 
 def test_draft_state_staleness():

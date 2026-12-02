@@ -1,8 +1,8 @@
 from collections.abc import Collection
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Protocol
 
-from shvatka.core.games.drafts import GameDraft
+from shvatka.core.games.drafts import DraftWrite, GameDraft
 from shvatka.core.models import dto
 
 
@@ -23,15 +23,9 @@ class GameDraftGetter(Protocol):
 
 class GameDraftSaver(Protocol):
     async def save_draft(
-        self,
-        *,
-        game_id: int,
-        payload: dict[str, Any],
-        expected_version: int,
-        base_scenario_version: int,
-        author: dto.Player,
+        self, *, game_id: int, draft: DraftWrite, author: dto.Player
     ) -> GameDraft | None:
-        """Returns None when the draft is no longer at `expected_version`."""
+        """Returns None when the stored draft is no longer at `draft.version`."""
         raise NotImplementedError
 
 

@@ -1,13 +1,11 @@
 import logging
 from dataclasses import dataclass
-from typing import Any
 
 from shvatka.core.games.adapters import GameDraftEditor
 from shvatka.core.games.drafts import (
+    DraftWrite,
     GameDraft,
     GameDraftState,
-    check_draft_payload,
-    check_draft_version,
 )
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.players.player import check_allow_be_author
@@ -40,28 +38,18 @@ class SaveGameDraftInteractor:
         self,
         *,
         game_id: int,
-        payload: dict[str, Any],
-        version: int,
-        base_scenario_version: int,
+        draft: DraftWrite,
         identity: IdentityProvider,
     ) -> GameDraft:
         author = await identity.get_required_player()
         check_allow_be_author(author)
         game = await self.dao.get_by_id(id_=game_id, author=author)
         check_game_editable(game)
-        check_draft_version(version)
-        check_draft_payload(payload)
-        saved = await self.dao.save_draft(
-            game_id=game.id,
-            payload=payload,
-            expected_version=version,
-            base_scenario_version=base_scenario_version,
-            author=author,
-        )
+        saved = await self.dao.save_draft(game_id=game.id, draft=draft, author=author)
         if saved is None:
             current = await self.dao.get_draft(game.id)
             raise GameDraftConflict(
-                text=f"draft of game {game.id} is not at version {version}",
+                text=f"draft of game {game.id} is not at version {draft.version}",
                 game=game,
                 player=author,
                 draft_version=current.version if current else 0,

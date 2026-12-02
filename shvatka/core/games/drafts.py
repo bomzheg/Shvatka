@@ -36,16 +36,18 @@ class MyGame:
     draft_updated_at: datetime | None
 
 
-def check_draft_payload(payload: object) -> dict[str, Any]:
-    if not isinstance(payload, dict):
-        raise GameDraftNotCorrect(text="draft payload must be a json object")
-    if not isinstance(payload.get("name"), str):
-        raise GameDraftNotCorrect(text="draft payload must have a string name")
-    if not isinstance(payload.get("levels"), list):
-        raise GameDraftNotCorrect(text="draft payload must have a list of levels")
-    return payload
+@dataclass(kw_only=True, frozen=True, slots=True)
+class DraftWrite:
+    payload: dict[str, Any]
+    version: int
+    base_scenario_version: int
 
-
-def check_draft_version(version: int) -> None:
-    if version < 0:
-        raise GameDraftNotCorrect(text=f"draft version can't be negative, got {version}")
+    def __post_init__(self) -> None:
+        if self.version < 0:
+            raise GameDraftNotCorrect(text=f"draft version can't be negative, got {self.version}")
+        if not isinstance(self.payload, dict):
+            raise GameDraftNotCorrect(text="draft payload must be a json object")
+        if not isinstance(self.payload.get("name"), str):
+            raise GameDraftNotCorrect(text="draft payload must have a string name")
+        if not isinstance(self.payload.get("levels"), list):
+            raise GameDraftNotCorrect(text="draft payload must have a list of levels")

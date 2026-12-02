@@ -301,13 +301,7 @@ async def save_my_game_draft(
     body: Annotated[requests.GameDraftSave, Body()],
 ) -> responses.GameDraft:
     await check_draft_size(request)
-    draft = await interactor(
-        game_id=id_,
-        payload=body.payload,
-        version=body.version,
-        base_scenario_version=body.base_scenario_version,
-        identity=identity,
-    )
+    draft = await interactor(game_id=id_, draft=body.to_core(), identity=identity)
     return responses.GameDraft.from_core(draft)
 
 

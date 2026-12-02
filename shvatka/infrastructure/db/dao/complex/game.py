@@ -2,7 +2,6 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import pairwise
-from typing import Any
 
 from shvatka.core.games.adapters import (
     AdminGameStatusChanger,
@@ -13,7 +12,7 @@ from shvatka.core.games.adapters import (
     GameReleaseReader,
     MyGamesReader,
 )
-from shvatka.core.games.drafts import GameDraft
+from shvatka.core.games.drafts import DraftWrite, GameDraft
 from shvatka.core.games.dto import CurrentHintsOnly, Event, PassedLevelHints, PassedLevels
 from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.complex import GamePackager
@@ -257,21 +256,9 @@ class GameDraftEditorImpl(GameDraftEditor):
         return await self.dao.game_draft.get_draft(game_id)
 
     async def save_draft(
-        self,
-        *,
-        game_id: int,
-        payload: dict[str, Any],
-        expected_version: int,
-        base_scenario_version: int,
-        author: dto.Player,
+        self, *, game_id: int, draft: DraftWrite, author: dto.Player
     ) -> GameDraft | None:
-        return await self.dao.game_draft.save_draft(
-            game_id=game_id,
-            payload=payload,
-            expected_version=expected_version,
-            base_scenario_version=base_scenario_version,
-            author=author,
-        )
+        return await self.dao.game_draft.save_draft(game_id=game_id, draft=draft, author=author)
 
     async def delete_draft(self, game_id: int) -> None:
         await self.dao.game_draft.delete_draft(game_id)

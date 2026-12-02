@@ -9,7 +9,7 @@ from shvatka.core.games.draft_interactors import (
     GetGameDraftInteractor,
     SaveGameDraftInteractor,
 )
-from shvatka.core.games.drafts import GameDraft
+from shvatka.core.games.drafts import DraftWrite, GameDraft
 from shvatka.core.games.editor_interactors import MyGamesInteractor
 from shvatka.core.models import dto
 from shvatka.core.models.enums import GameStatus
@@ -19,6 +19,10 @@ from tests.unit.services.game_edit_interactors_test import make_game, make_playe
 
 NOW = datetime(2026, 12, 2, 12, tzinfo=UTC)
 PAYLOAD = {"name": "my game", "levels": [{"id": "half"}]}
+
+
+def write(version: int) -> DraftWrite:
+    return DraftWrite(payload=PAYLOAD, version=version, base_scenario_version=3)
 
 
 @dataclass
@@ -41,22 +45,16 @@ class FakeDraftDao:
         return self.draft
 
     async def save_draft(
-        self,
-        *,
-        game_id: int,
-        payload: dict[str, Any],
-        expected_version: int,
-        base_scenario_version: int,
-        author: dto.Player,
+        self, *, game_id: int, draft: DraftWrite, author: dto.Player
     ) -> GameDraft | None:
         current = self.draft.version if self.draft else 0
-        if current != expected_version:
+        if current != draft.version:
             return None
         self.draft = GameDraft(
             game_id=game_id,
-            payload=payload,
-            version=expected_version + 1,
-            base_scenario_version=base_scenario_version,
+            payload=draft.payload,
+            version=draft.version + 1,
+            base_scenario_version=draft.base_scenario_version,
             updated_at=NOW,
             updated_by_id=author.id,
         )
@@ -87,12 +85,8 @@ async def test_save_then_save_over_it():
     save = SaveGameDraftInteractor(dao=dao)
     identity = MockIdentityProvider(player=dao.game.author)
 
-    first = await save(
-        game_id=10, payload=PAYLOAD, version=0, base_scenario_version=3, identity=identity
-    )
-    second = await save(
-        game_id=10, payload=PAYLOAD, version=1, base_scenario_version=3, identity=identity
-    )
+    first = await save(game_id=10, draft=write(0), identity=identity)
+    second = await save(game_id=10, draft=write(1), identity=identity)
 
     assert (first.version, second.version) == (1, 2)
     assert dao.committed == 2
@@ -103,12 +97,10 @@ async def test_save_over_a_moved_draft_names_the_current_one():
     dao = make_dao()
     save = SaveGameDraftInteractor(dao=dao)
     identity = MockIdentityProvider(player=dao.game.author)
-    await save(game_id=10, payload=PAYLOAD, version=0, base_scenario_version=3, identity=identity)
+    await save(game_id=10, draft=write(0), identity=identity)
 
     with pytest.raises(exceptions.GameDraftConflict) as e:
-        await save(
-            game_id=10, payload=PAYLOAD, version=0, base_scenario_version=3, identity=identity
-        )
+        await save(game_id=10, draft=write(0), identity=identity)
 
     assert e.value.draft_version == 1
     assert e.value.draft_updated_at == NOW
@@ -124,9 +116,7 @@ async def test_save_refused_once_the_game_is_not_editable():
     with pytest.raises(exceptions.CantEditGame):
         await save(
             game_id=10,
-            payload=PAYLOAD,
-            version=0,
-            base_scenario_version=3,
+            draft=write(0),
             identity=MockIdentityProvider(player=dao.game.author),
         )
     assert dao.draft is None
@@ -139,9 +129,7 @@ async def test_save_refused_for_another_player():
     with pytest.raises(exceptions.GameHasAnotherAuthor):
         await SaveGameDraftInteractor(dao=dao)(
             game_id=10,
-            payload=PAYLOAD,
-            version=0,
-            base_scenario_version=3,
+            draft=write(0),
             identity=MockIdentityProvider(player=make_player(2)),
         )
     assert dao.draft is None
@@ -151,9 +139,7 @@ async def test_save_refused_for_another_player():
 async def test_get_reports_staleness():
     dao = make_dao()
     identity = MockIdentityProvider(player=dao.game.author)
-    await SaveGameDraftInteractor(dao=dao)(
-        game_id=10, payload=PAYLOAD, version=0, base_scenario_version=3, identity=identity
-    )
+    await SaveGameDraftInteractor(dao=dao)(game_id=10, draft=write(0), identity=identity)
     dao.scenario_version = 4
 
     state = await GetGameDraftInteractor(dao=dao)(game_id=10, identity=identity)
@@ -189,9 +175,7 @@ async def test_my_games_carry_draft_timestamps():
     other = replace(make_game(dao.game.author, GameStatus.ready), id=11)
     dao.games = [dao.game, other]
     identity = MockIdentityProvider(player=dao.game.author)
-    await SaveGameDraftInteractor(dao=dao)(
-        game_id=10, payload=PAYLOAD, version=0, base_scenario_version=3, identity=identity
-    )
+    await SaveGameDraftInteractor(dao=dao)(game_id=10, draft=write(0), identity=identity)
 
     games = await MyGamesInteractor(dao=dao)(identity=identity)
 

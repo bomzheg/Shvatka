@@ -1,13 +1,12 @@
 import typing
 from collections.abc import Collection
 from datetime import datetime, tzinfo
-from typing import Any
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shvatka.core.games.drafts import GameDraft
+from shvatka.core.games.drafts import DraftWrite, GameDraft
 from shvatka.core.models import dto
 from shvatka.core.utils.datetime_utils import tz_utc
 from shvatka.infrastructure.db import models
@@ -26,24 +25,18 @@ class GameDraftDao(BaseDAO[models.GameDraft]):
         return to_dto(draft) if draft is not None else None
 
     async def save_draft(
-        self,
-        *,
-        game_id: int,
-        payload: dict[str, Any],
-        expected_version: int,
-        base_scenario_version: int,
-        author: dto.Player,
+        self, *, game_id: int, draft: DraftWrite, author: dto.Player
     ) -> GameDraft | None:
         values = {
-            "payload": payload,
-            "version": expected_version + 1,
-            "base_scenario_version": base_scenario_version,
+            "payload": draft.payload,
+            "version": draft.version + 1,
+            "base_scenario_version": draft.base_scenario_version,
             "updated_at": self.clock(tz_utc),
             "updated_by_id": author.id,
         }
         # the version check and the write are one statement, so two writers
         # can't both see the same version and both win
-        if expected_version == 0:
+        if draft.version == 0:
             saved = await self.session.scalar(
                 insert(models.GameDraft)
                 .values(game_id=game_id, **values)
@@ -56,7 +49,7 @@ class GameDraftDao(BaseDAO[models.GameDraft]):
                 update(models.GameDraft)
                 .where(
                     models.GameDraft.game_id == game_id,
-                    models.GameDraft.version == expected_version,
+                    models.GameDraft.version == draft.version,
                 )
                 .values(**values)
                 .returning(models.GameDraft),

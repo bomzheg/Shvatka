@@ -8,7 +8,7 @@
 | Status | `Partially implemented`
 | Created | 2026-12-02
 | Updated | 2026-12-02
-| Related | shvatka-ui issue #213
+| Related | shvatka-ui issue #213, PR #428, shvatka-ui PR #214
 |===
 
 == Summary
@@ -176,7 +176,7 @@ the server cannot be reached.
 | 2 | UI: `ConstructorService` draft calls, `isProtectedUrl`, debounced
       autosave, banner, conflict dialog, guard change, localStorage
       fallback with retry and sync, draft chip in «Мои игры»; specs
-  | ⏳ not started
+  | 🔍 in review in shvatka-ui PR #214
 | 3 | Websocket channel for live editing, if wanted
   | ⏳ not started
 |===
@@ -205,6 +205,32 @@ Phase 1:
   the bytes received (413 `GameDraftTooLarge`). The body is already parsed by
   then; the proxy's body limit stays the real wall against a huge upload.
 * The column is `updated_by_id`, after the convention of the other tables.
+
+Phase 2:
+
+* *No per-field change tracking.* The editor tells `DraftAutosave`
+  (`constructor/draft-autosave.ts`) only that something *may* have changed —
+  on any `input`, `change`, `click` or `pointerup` inside it, and after an
+  import or an upload. When the 3 s timer fires, it snapshots the form and
+  compares it with what the server already has; an unchanged form sends
+  nothing. A new editor field needs no autosave wiring.
+* *One write in flight at a time.* An edit made while a write is under way is
+  sent right after it, with the version that write got back.
+* *The retry backoff is 5 s doubling to 60 s*, cut short by the browser's
+  `online` event and by the tab getting focus.
+* *A 409 keeps the edits on this device too*, so whichever way the author
+  answers the conflict banner («Загрузить тот черновик» / «Перезаписать
+  своим»), nothing is lost on a reload in between. A 4xx other than 409 is
+  handed to the global error handler (a 401 still opens the login form) and is
+  never stored locally.
+* *The conflict and the choice between a local and a server draft are banners,
+  not dialogs*, next to the existing ones at the top of the editor.
+* *«Сохранить сценарий» pauses the autosave* for the duration of the save, so a
+  draft write landing after it cannot bring the draft back; on success the
+  local copy is dropped and the draft state read again.
+* *Nothing for `isProtectedUrl`*: `/games/my/...` was already protected.
+* *The mock api serves drafts* in memory: `DRAFT=1` starts game 1 with a draft,
+  `DRAFT=offline` answers 503 to every draft write.
 
 == Open questions
 

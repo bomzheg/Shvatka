@@ -335,6 +335,11 @@ overrides) lives in `pyproject.toml`.
 - **Write comments and docstrings in English.** Older Russian ones are expected
   and need no translation. User-facing strings (bot replies, report headers)
   stay Russian.
+- **Don't add docstrings by default.** Names, types and the SHEP explain the
+  code; a docstring that restates them is noise. Write one only for a real
+  reason the code can't show — a non-obvious contract (what `None` means, a
+  lost race), or a deliberate omission someone would otherwise "fix". The
+  alembic revision header is the only standing exception.
 - **Log exceptions with an explicit `exc_info=e`** (`except SomeError as e:` →
   `logger.warning("...", exc_info=e)`) rather than `logger.exception(...)` or
   `exc_info=True`.

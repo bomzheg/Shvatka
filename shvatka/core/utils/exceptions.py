@@ -201,8 +201,6 @@ class GameWouldBeRewritten(GameError):
 
 
 class GameDraftConflict(GameError):
-    """The draft moved on since the caller read it: another tab, another device."""
-
     notify_user = "Черновик изменён в другом месте"
 
     def __init__(

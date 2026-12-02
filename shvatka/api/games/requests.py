@@ -21,11 +21,8 @@ class GameName:
 @dataclass
 class GameDraftSave:
     payload: dict[str, Any]
-    """The constructor form as typed — only its rough shape is checked."""
     version: int
-    """The draft version this write replaces; 0 when there is no draft yet."""
     base_scenario_version: int
-    """The game's scenario version the edits started from."""
 
 
 @dataclass

@@ -1,5 +1,3 @@
-"""Server-side drafts of the web constructor (SHEP-0016)."""
-
 import pytest
 from httpx import AsyncClient
 

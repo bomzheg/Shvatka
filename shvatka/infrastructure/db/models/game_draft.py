@@ -9,12 +9,6 @@ from shvatka.infrastructure.db.models.base import Base
 
 
 class GameDraft(Base):
-    """What the author typed into the web constructor, kept as is (SHEP-0016).
-
-    Never validated as a scenario: the levels tables are the scenario, this is
-    only the form waiting to become one.
-    """
-
     __tablename__ = "game_drafts"
 
     game_id: Mapped[int] = mapped_column(

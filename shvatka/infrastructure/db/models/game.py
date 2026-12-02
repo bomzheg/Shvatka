@@ -150,10 +150,7 @@ class Game(Base):
     scenario_version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default="1"
     )
-    """Bumped by every write to the game's levels, so a draft can tell it went stale.
-
-    Read through `GameDao.get_scenario_version`, never part of `to_dto` (SHEP-0016).
-    """
+    """Never part of `to_dto` — read through `GameDao.get_scenario_version`."""
 
     __table_args__ = (
         UniqueConstraint("author_id", "name"),

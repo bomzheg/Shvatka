@@ -1,9 +1,3 @@
-"""Server-side drafts of the web constructor (SHEP-0016).
-
-A draft is written however broken the scenario in it is; only «Сохранить»
-(`ChangeGameScenarioInteractor`) turns it into levels.
-"""
-
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -51,7 +45,6 @@ class SaveGameDraftInteractor:
         base_scenario_version: int,
         identity: IdentityProvider,
     ) -> GameDraft:
-        """Write the draft over `version`, the one the caller has (0: none yet)."""
         author = await identity.get_required_player()
         check_allow_be_author(author)
         game = await self.dao.get_by_id(id_=game_id, author=author)
@@ -83,7 +76,6 @@ class DiscardGameDraftInteractor:
     dao: GameDraftEditor
 
     async def __call__(self, game_id: int, identity: IdentityProvider) -> None:
-        """Drop the draft — allowed in any status, there is nothing in it to protect."""
         author = await identity.get_required_player()
         check_allow_be_author(author)
         game = await self.dao.get_by_id(id_=game_id, author=author)

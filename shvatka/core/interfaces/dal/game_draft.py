@@ -7,8 +7,6 @@ from shvatka.core.models import dto
 
 
 class ScenarioVersionBumper(Protocol):
-    """Every write to a game's levels bumps its scenario version (SHEP-0016)."""
-
     async def bump_scenario_version(self, game_id: int) -> None:
         raise NotImplementedError
 
@@ -33,10 +31,7 @@ class GameDraftSaver(Protocol):
         base_scenario_version: int,
         author: dto.Player,
     ) -> GameDraft | None:
-        """Write the draft if it is still at `expected_version` (0: there is none yet).
-
-        Returns None when another write got there first.
-        """
+        """Returns None when the draft is no longer at `expected_version`."""
         raise NotImplementedError
 
 

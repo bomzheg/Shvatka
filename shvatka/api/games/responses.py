@@ -491,8 +491,6 @@ class MyRoleDto:
 
 @dataclass(kw_only=True)
 class MyGame(Game):
-    """A game in «Мои игры»: the game, plus when its draft was last written."""
-
     draft_updated_at: datetime | None = None
 
     @classmethod
@@ -529,9 +527,7 @@ class GameDraft:
 @dataclass(kw_only=True, frozen=True, slots=True)
 class GameDraftState:
     scenario_version: int
-    """The game's scenario version now: what a new draft starts from."""
     is_stale: bool
-    """The scenario was written elsewhere since the draft was started."""
     draft: GameDraft | None
 
     @classmethod

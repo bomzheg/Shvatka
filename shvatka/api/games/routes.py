@@ -279,13 +279,11 @@ async def get_my_game_draft(
     interactor: FromDishka[GetGameDraftInteractor],
     id_: Annotated[int, Path(alias="id")],
 ) -> responses.GameDraftState:
-    """The game's draft, if any, and the scenario version a new one starts from."""
     state = await interactor(game_id=id_, identity=identity)
     return responses.GameDraftState.from_core(state)
 
 
 async def check_draft_size(request: Request) -> None:
-    """Refuse a draft over the cap — by its header first, then by what arrived."""
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > DRAFT_MAX_BYTES:
         raise GameDraftTooLarge(text=f"draft of {declared} bytes is over {DRAFT_MAX_BYTES}")
@@ -302,7 +300,6 @@ async def save_my_game_draft(
     id_: Annotated[int, Path(alias="id")],
     body: Annotated[requests.GameDraftSave, Body()],
 ) -> responses.GameDraft:
-    """Write the draft over `version`; 409 `GameDraftConflict` when it moved on."""
     await check_draft_size(request)
     draft = await interactor(
         game_id=id_,

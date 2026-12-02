@@ -187,7 +187,8 @@ async def test_no_draft_for_a_game_past_editing(
     dao: HolderDao,
     check_dao: HolderDao,
 ):
-    await dao.game.start_waivers(game)
+    # waivers still leave the game editable; a started one is not
+    await dao.game.set_started(game)
     await dao.commit()
 
     resp = await put_draft(

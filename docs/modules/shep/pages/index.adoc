@@ -93,7 +93,7 @@ came out of it*.
 
 | xref:shep-0016-scenario-drafts.adoc[SHEP-0016]
 | Scenario drafts on the server
-| Draft
+| Accepted, partially implemented
 |===
 
 == Status vocabulary

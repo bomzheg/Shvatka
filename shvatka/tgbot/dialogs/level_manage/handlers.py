@@ -10,7 +10,7 @@ from dishka import AsyncContainer, FromDishka
 from dishka.integrations.aiogram import CONTAINER_NAME
 from dishka.integrations.aiogram_dialog import inject
 
-from shvatka.core.interfaces.dal.level import LevelDeleter
+from shvatka.core.interfaces.dal.level import LevelCorrectUnlinker, LevelDeleter
 from shvatka.core.interfaces.dal.level_testing import LevelTestingDao
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.interfaces.nursery import Nursery
@@ -114,12 +114,13 @@ async def unlink_level_handler(
     manager: DialogManager,
     identity: FromDishka[IdentityProvider],
     dao: FromDishka[HolderDao],
+    unlinker: FromDishka[LevelCorrectUnlinker],
 ):
     data: dict[str, Any] = manager.start_data  # type: ignore[assignment]
     level_id = data["level_id"]
     author = await identity.get_required_player()
     level = await get_by_id(level_id, author, dao.level)
-    await unlink_level(level, author, dao.level)
+    await unlink_level(level, author, unlinker)
     await manager.done()
 
 

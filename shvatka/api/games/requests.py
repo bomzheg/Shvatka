@@ -4,6 +4,7 @@ from typing import Any
 
 from adaptix import Retort
 
+from shvatka.core.games.drafts import DraftWrite
 from shvatka.core.models.dto.hints import AnyHint, PhotoHint
 from shvatka.core.models.enums import GameStatus
 
@@ -16,6 +17,20 @@ class NewGame:
 @dataclass
 class GameName:
     name: str
+
+
+@dataclass
+class GameDraftSave:
+    payload: dict[str, Any]
+    version: int
+    base_scenario_version: int
+
+    def to_core(self) -> DraftWrite:
+        return DraftWrite(
+            payload=self.payload,
+            version=self.version,
+            base_scenario_version=self.base_scenario_version,
+        )
 
 
 @dataclass

@@ -12,6 +12,7 @@ from shvatka.core.interfaces.dal.game import (
     MaxGameNumberGetter,
     WaiverStarter,
 )
+from shvatka.core.interfaces.dal.game_draft import GameDraftDeleter
 from shvatka.core.interfaces.dal.key_log import GameKeyGetter, TeamKeysMerger
 from shvatka.core.interfaces.dal.level import MaxLevelNumberGetter
 from shvatka.core.interfaces.dal.level_times import LevelTimesGetter, TeamLevelsMerger
@@ -67,5 +68,7 @@ class GamePackager(
         raise NotImplementedError
 
 
-class GameScenarioEditor(GameUpserter, GameRenamer, GameByIdGetter, FileInfoGetter, Protocol):
+class GameScenarioEditor(
+    GameUpserter, GameRenamer, GameByIdGetter, FileInfoGetter, GameDraftDeleter, Protocol
+):
     pass

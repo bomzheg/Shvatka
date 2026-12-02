@@ -212,6 +212,21 @@ class GameDao(BaseDAO[models.Game]):
             update(models.Game).where(models.Game.id == game.id).values(start_at=None)
         )
 
+    async def bump_scenario_version(self, game_id: int) -> None:
+        await self.session.execute(
+            update(models.Game)
+            .where(models.Game.id == game_id)
+            .values(scenario_version=models.Game.scenario_version + 1)
+        )
+
+    async def get_scenario_version(self, game_id: int) -> int:
+        result = await self.session.scalar(
+            select(models.Game.scenario_version).where(models.Game.id == game_id)
+        )
+        if result is None:
+            raise GameNotFound(game_id=game_id)
+        return result
+
     async def rename_game(self, game: dto.Game, new_name: str):
         await self.session.execute(
             update(models.Game).where(models.Game.id == game.id).values(name=new_name)

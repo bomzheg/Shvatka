@@ -4,6 +4,7 @@ from dishka import AnyOf, Provider, Scope, provide
 from redis.asyncio.client import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from shvatka.core.games.adapters import GameDraftEditor, MyGamesReader
 from shvatka.core.interfaces.dal.complex import (
     GamePackager,
     GameStatDao,
@@ -12,7 +13,7 @@ from shvatka.core.interfaces.dal.complex import (
 )
 from shvatka.core.interfaces.dal.game import GameCreator, GameUpserter
 from shvatka.core.interfaces.dal.game_play import GamePlayerDao, GamePreparer
-from shvatka.core.interfaces.dal.level import LevelDeleter
+from shvatka.core.interfaces.dal.level import LevelCorrectUnlinker, LevelDeleter
 from shvatka.core.interfaces.dal.level_testing import LevelTestingDao
 from shvatka.core.interfaces.dal.level_times import GameStarter
 from shvatka.core.interfaces.dal.organizer import OrgAdder, OrgByPlayerGetter
@@ -35,9 +36,12 @@ from shvatka.infrastructure.db.dao import (
 )
 from shvatka.infrastructure.db.dao.complex.game import (
     GameCreatorImpl,
+    GameDraftEditorImpl,
     GamePackagerImpl,
     GameUpserterImpl,
+    LevelCorrectUnlinkerImpl,
     LevelDeleterImpl,
+    MyGamesReaderImpl,
 )
 from shvatka.infrastructure.db.dao.complex.game_play import (
     GamePlayerDaoImpl,
@@ -206,6 +210,9 @@ class ComplexDaoProvider(Provider):
     scope = Scope.REQUEST
 
     level_deleter = provide(LevelDeleterImpl, provides=LevelDeleter)
+    level_unlinker = provide(LevelCorrectUnlinkerImpl, provides=LevelCorrectUnlinker)
+    game_draft_editor = provide(GameDraftEditorImpl, provides=GameDraftEditor)
+    my_games_reader = provide(MyGamesReaderImpl, provides=MyGamesReader)
     waiver_approver = provide(WaiverApproverImpl, provides=WaiverApprover)
     game_upserter = provide(GameUpserterImpl, provides=GameUpserter)
     game_creator = provide(GameCreatorImpl, provides=GameCreator)

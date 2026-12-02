@@ -2,6 +2,7 @@ from collections.abc import Collection, Iterable
 from typing import Protocol
 
 from shvatka.core.games.dto import BonusEvent, CurrentHintsOnly, Event, PassedLevels
+from shvatka.core.interfaces.dal.base import Committer
 from shvatka.core.interfaces.dal.complex import (
     GameCompleter,
     GameScenarioEditor,
@@ -11,12 +12,20 @@ from shvatka.core.interfaces.dal.complex import (
 from shvatka.core.interfaces.dal.file_info import FileInfoGetter
 from shvatka.core.interfaces.dal.file_link import FileIdsByGuidsGetter, GameFilesAdder
 from shvatka.core.interfaces.dal.game import (
+    GameAuthorsFinder,
     GameAuthorTransferer,
     GameByIdGetter,
     GameReleaseGetter,
     GameReleaseSaver,
     GameRenamer,
     GameStartPlanner,
+)
+from shvatka.core.interfaces.dal.game_draft import (
+    GameDraftDeleter,
+    GameDraftGetter,
+    GameDraftSaver,
+    GameDraftTimestampsGetter,
+    ScenarioVersionGetter,
 )
 from shvatka.core.interfaces.dal.level_times import LevelByTeamGetter
 from shvatka.core.interfaces.dal.player import PlayerByUserGetter
@@ -31,6 +40,22 @@ class GameKeysReader(TypedKeyGetter, GameByIdGetter, PlayerByUserGetter, Protoco
 
 
 class GameNameEditor(GameByIdGetter, GameRenamer, Protocol):
+    pass
+
+
+class GameDraftEditor(
+    GameByIdGetter,
+    ScenarioVersionGetter,
+    GameDraftGetter,
+    GameDraftSaver,
+    GameDraftDeleter,
+    Committer,
+    Protocol,
+):
+    pass
+
+
+class MyGamesReader(GameAuthorsFinder, GameDraftTimestampsGetter, Protocol):
     pass
 
 

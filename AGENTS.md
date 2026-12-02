@@ -335,6 +335,11 @@ overrides) lives in `pyproject.toml`.
 - **Write comments and docstrings in English.** Older Russian ones are expected
   and need no translation. User-facing strings (bot replies, report headers)
   stay Russian.
+- **Don't add docstrings by default.** Names, types and the SHEP explain the
+  code; a docstring that restates them is noise. Write one only for a real
+  reason the code can't show — a non-obvious contract (what `None` means, a
+  lost race), or a deliberate omission someone would otherwise "fix". The
+  alembic revision header is the only standing exception.
 - **Log exceptions with an explicit `exc_info=e`** (`except SomeError as e:` →
   `logger.warning("...", exc_info=e)`) rather than `logger.exception(...)` or
   `exc_info=True`.
@@ -400,3 +405,8 @@ overrides) lives in `pyproject.toml`.
   `DocPage` needs its `.adoc` to exist (the unit suite checks it), and the web ui
   keys off the **member name**, so renaming a member is a breaking change.
   SHEP-0007.
+- **A draft is never validated as a scenario; the levels tables are.**
+  `game_drafts` holds the web form as typed (only its rough shape is checked),
+  and only the scenario save turns it into levels. **Every write to a game's
+  levels calls `bump_scenario_version`** — a new path that forgets it leaves
+  drafts unaware the scenario moved under them. SHEP-0016.

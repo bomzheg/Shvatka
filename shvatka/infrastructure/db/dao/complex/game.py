@@ -5,11 +5,14 @@ from itertools import pairwise
 
 from shvatka.core.games.adapters import (
     AdminGameStatusChanger,
+    GameDraftEditor,
     GameFileReader,
     GamePlayDao,
     GameReleaseEditor,
     GameReleaseReader,
+    MyGamesReader,
 )
+from shvatka.core.games.drafts import DraftWrite, GameDraft
 from shvatka.core.games.dto import CurrentHintsOnly, Event, PassedLevelHints, PassedLevels
 from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.complex import GamePackager
@@ -19,7 +22,7 @@ from shvatka.core.interfaces.dal.game import (
     GameFileUploader,
     GameUpserter,
 )
-from shvatka.core.interfaces.dal.level import LevelDeleter
+from shvatka.core.interfaces.dal.level import LevelCorrectUnlinker, LevelDeleter
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.models import dto
 from shvatka.core.models.dto import hints, scn
@@ -73,6 +76,9 @@ class GameUpserterImpl(FileLinkMixin, GameUpserter):
     async def unlink_all(self, game: dto.Game) -> None:
         return await self.dao.level.unlink_all(game)
 
+    async def bump_scenario_version(self, game_id: int) -> None:
+        await self.dao.game.bump_scenario_version(game_id)
+
     async def upsert_file(self, file: hints.FileMeta, author: dto.Player) -> hints.SavedFileMeta:
         return await self.dao.file_info.upsert(file, author)
 
@@ -108,6 +114,9 @@ class GameScenarioEditorImpl(GameUpserterImpl):
 
     async def get_by_guid(self, guid: str) -> hints.VerifiableFileMeta:
         return await self.dao.file_info.get_by_guid(guid)
+
+    async def delete_draft(self, game_id: int) -> None:
+        await self.dao.game_draft.delete_draft(game_id)
 
 
 @dataclass
@@ -195,6 +204,9 @@ class GameCreatorImpl(FileLinkMixin, GameCreator):
     async def is_name_available(self, name: str) -> bool:
         return await self.dao.game.is_name_available(name)
 
+    async def bump_scenario_version(self, game_id: int) -> None:
+        await self.dao.game.bump_scenario_version(game_id)
+
 
 @dataclass
 class LevelDeleterImpl(LevelDeleter):
@@ -205,6 +217,65 @@ class LevelDeleterImpl(LevelDeleter):
 
     async def delete(self, level_id: int) -> None:
         await self.dao.level.delete(level_id)
+
+    async def bump_scenario_version(self, game_id: int) -> None:
+        await self.dao.game.bump_scenario_version(game_id)
+
+    async def commit(self) -> None:
+        await self.dao.commit()
+
+
+@dataclass
+class LevelCorrectUnlinkerImpl(LevelCorrectUnlinker):
+    dao: HolderDao
+
+    async def unlink(self, level: dto.Level) -> None:
+        await self.dao.level.unlink(level)
+
+    async def update_number_in_game(self, game_id: int) -> None:
+        await self.dao.level.update_number_in_game(game_id)
+
+    async def bump_scenario_version(self, game_id: int) -> None:
+        await self.dao.game.bump_scenario_version(game_id)
+
+    async def commit(self) -> None:
+        await self.dao.commit()
+
+
+@dataclass
+class GameDraftEditorImpl(GameDraftEditor):
+    dao: HolderDao
+
+    async def get_by_id(self, id_: int, author: dto.Player | None = None) -> dto.Game:
+        return await self.dao.game.get_by_id(id_, author)
+
+    async def get_scenario_version(self, game_id: int) -> int:
+        return await self.dao.game.get_scenario_version(game_id)
+
+    async def get_draft(self, game_id: int) -> GameDraft | None:
+        return await self.dao.game_draft.get_draft(game_id)
+
+    async def save_draft(
+        self, *, game_id: int, draft: DraftWrite, author: dto.Player
+    ) -> GameDraft | None:
+        return await self.dao.game_draft.save_draft(game_id=game_id, draft=draft, author=author)
+
+    async def delete_draft(self, game_id: int) -> None:
+        await self.dao.game_draft.delete_draft(game_id)
+
+    async def commit(self) -> None:
+        await self.dao.commit()
+
+
+@dataclass
+class MyGamesReaderImpl(MyGamesReader):
+    dao: HolderDao
+
+    async def get_all_by_author(self, author: dto.Player) -> list[dto.Game]:
+        return await self.dao.game.get_all_by_author(author)
+
+    async def get_draft_timestamps(self, game_ids: Collection[int]) -> dict[int, datetime]:
+        return await self.dao.game_draft.get_draft_timestamps(game_ids)
 
     async def commit(self) -> None:
         await self.dao.commit()

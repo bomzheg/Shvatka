@@ -172,7 +172,7 @@ the server cannot be reached.
 | 1 | Engine: table, `GameDraftDao`, Get/Save/Discard interactors, routes,
       `scenario_version` bumps, draft cleared on save, `draft_updated_at` in
       `GET /games/my`; integration + unit tests
-  | ✅ done in PR #PRNUM
+  | ✅ done in PR #428
 | 2 | UI: `ConstructorService` draft calls, `isProtectedUrl`, debounced
       autosave, banner, conflict dialog, guard change, localStorage
       fallback with retry and sync, draft chip in «Мои игры»; specs

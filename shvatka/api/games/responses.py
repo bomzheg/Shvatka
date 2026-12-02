@@ -8,7 +8,8 @@ from uuid import UUID
 from adaptix import Retort
 
 from shvatka.api.files.responses import GameFile
-from shvatka.api.shared.responses import Player, Team
+from shvatka.api.shared.responses import Game, Player, Team
+from shvatka.core.games import drafts
 from shvatka.core.games.dto import (
     BonusEvent as CoreBonusEvent,
 )
@@ -485,4 +486,58 @@ class MyRoleDto:
             waiver_vote=core.waiver_vote,
             team=Team.from_core(core.team),
             org=OrganizerDto.from_core(core.org),
+        )
+
+
+@dataclass(kw_only=True)
+class MyGame(Game):
+    """A game in «Мои игры»: the game, plus when its draft was last written."""
+
+    draft_updated_at: datetime | None = None
+
+    @classmethod
+    def from_my_game(cls, core: drafts.MyGame) -> "MyGame":
+        game = Game.from_core(core.game)
+        return cls(
+            id=game.id,
+            author=game.author,
+            name=game.name,
+            status=game.status,
+            start_at=game.start_at,
+            number=game.number,
+            draft_updated_at=core.draft_updated_at,
+        )
+
+
+@dataclass(kw_only=True, frozen=True, slots=True)
+class GameDraft:
+    payload: dict[str, typing.Any]
+    version: int
+    base_scenario_version: int
+    updated_at: datetime
+
+    @classmethod
+    def from_core(cls, core: drafts.GameDraft) -> "GameDraft":
+        return cls(
+            payload=core.payload,
+            version=core.version,
+            base_scenario_version=core.base_scenario_version,
+            updated_at=core.updated_at,
+        )
+
+
+@dataclass(kw_only=True, frozen=True, slots=True)
+class GameDraftState:
+    scenario_version: int
+    """The game's scenario version now: what a new draft starts from."""
+    is_stale: bool
+    """The scenario was written elsewhere since the draft was started."""
+    draft: GameDraft | None
+
+    @classmethod
+    def from_core(cls, core: drafts.GameDraftState) -> "GameDraftState":
+        return cls(
+            scenario_version=core.scenario_version,
+            is_stale=core.is_stale,
+            draft=GameDraft.from_core(core.draft) if core.draft is not None else None,
         )

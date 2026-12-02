@@ -1,4 +1,5 @@
 import typing
+from datetime import datetime
 from typing import Any
 
 from shvatka.core.utils.doc_pages import DocPage
@@ -197,6 +198,40 @@ class GameWouldBeRewritten(GameError):
         self.game_name = game_name
         if not kwargs.get("notify_user") and game_name:
             self.notify_user = f"Игра «{game_name}» уже есть, импорт перезапишет её"
+
+
+class GameDraftConflict(GameError):
+    """The draft moved on since the caller read it: another tab, another device."""
+
+    notify_user = "Черновик изменён в другом месте"
+
+    def __init__(
+        self,
+        *args: Any,
+        draft_version: int | None = None,
+        draft_updated_at: datetime | None = None,
+        **kwargs,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self.draft_version = draft_version
+        self.draft_updated_at = draft_updated_at
+
+    def get_properties(self) -> dict[str, Any]:
+        return {
+            **super().get_properties(),
+            "draft_version": self.draft_version,
+            "draft_updated_at": (
+                self.draft_updated_at.isoformat() if self.draft_updated_at else None
+            ),
+        }
+
+
+class GameDraftNotCorrect(GameError):
+    notify_user = "Черновик не похож на сценарий игры"
+
+
+class GameDraftTooLarge(GameError):
+    notify_user = "Черновик слишком большой"
 
 
 class GameStatusError(GameError):

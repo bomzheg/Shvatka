@@ -11,6 +11,7 @@ from .rdb import (
     FileInfoDao,
     ForumUserDAO,
     GameDao,
+    GameDraftDao,
     GameFileDao,
     KeyTimeDao,
     LevelDao,
@@ -48,6 +49,7 @@ class HolderDao:
         self.chat = ChatDao(self.session, clock=clock)
         self.file_info = FileInfoDao(self.session, clock=clock)
         self.game = GameDao(self.session, clock=clock)
+        self.game_draft = GameDraftDao(self.session, clock=clock)
         self.game_file = GameFileDao(self.session, clock=clock)
         self.level = LevelDao(self.session, clock=clock)
         self.level_file = LevelFileDao(self.session, clock=clock)

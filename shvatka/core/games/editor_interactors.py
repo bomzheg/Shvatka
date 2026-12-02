@@ -8,7 +8,8 @@ from zipfile import Path as ZipPath
 
 from adaptix import Retort
 
-from shvatka.core.games.adapters import GameNameEditor
+from shvatka.core.games.adapters import GameNameEditor, MyGamesReader
+from shvatka.core.games.drafts import MyGame
 from shvatka.core.interfaces.clients.file_storage import FileGateway, FileStorage
 from shvatka.core.interfaces.dal.complex import (
     GamePackager,
@@ -16,7 +17,6 @@ from shvatka.core.interfaces.dal.complex import (
     GameStatusChanger,
 )
 from shvatka.core.interfaces.dal.game import (
-    GameAuthorsFinder,
     GameByIdGetter,
     GameCreator,
     GameFileDeleter,
@@ -62,10 +62,12 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class MyGamesInteractor:
-    dao: GameAuthorsFinder
+    dao: MyGamesReader
 
-    async def __call__(self, identity: IdentityProvider) -> list[dto.Game]:
-        return await get_authors_games(identity, self.dao)
+    async def __call__(self, identity: IdentityProvider) -> list[MyGame]:
+        games = await get_authors_games(identity, self.dao)
+        drafts = await self.dao.get_draft_timestamps([game.id for game in games])
+        return [MyGame(game=game, draft_updated_at=drafts.get(game.id)) for game in games]
 
 
 @dataclass

@@ -4,6 +4,7 @@ from typing import Protocol
 from shvatka.core.interfaces.dal.base import Committer
 from shvatka.core.interfaces.dal.file_info import FileInfoGetter, FileUpserter
 from shvatka.core.interfaces.dal.file_link import FileIdsByGuidsGetter, LevelFilesSyncDao
+from shvatka.core.interfaces.dal.game_draft import ScenarioVersionBumper
 from shvatka.core.interfaces.dal.level import LevelUpserter
 from shvatka.core.models import dto
 from shvatka.core.models.dto import hints, scn
@@ -46,7 +47,7 @@ class GameUpserter(LevelUpserter, GameNameChecker, Protocol):
         raise NotImplementedError
 
 
-class GameCreator(Committer, GameNameChecker, LevelFilesSyncDao, Protocol):
+class GameCreator(Committer, GameNameChecker, LevelFilesSyncDao, ScenarioVersionBumper, Protocol):
     async def create_game(self, author: dto.Player, name: str) -> dto.Game:
         raise NotImplementedError
 

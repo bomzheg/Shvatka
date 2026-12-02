@@ -5,7 +5,7 @@
 |===
 | SHEP | 0016
 | Title | Scenario drafts on the server
-| Status | `Draft`
+| Status | `Partially implemented`
 | Created | 2026-12-02
 | Updated | 2026-12-02
 | Related | shvatka-ui issue #213
@@ -172,7 +172,7 @@ the server cannot be reached.
 | 1 | Engine: table, `GameDraftDao`, Get/Save/Discard interactors, routes,
       `scenario_version` bumps, draft cleared on save, `draft_updated_at` in
       `GET /games/my`; integration + unit tests
-  | ⏳ not started
+  | ✅ done in PR #PRNUM
 | 2 | UI: `ConstructorService` draft calls, `isProtectedUrl`, debounced
       autosave, banner, conflict dialog, guard change, localStorage
       fallback with retry and sync, draft chip in «Мои игры»; specs
@@ -180,6 +180,31 @@ the server cannot be reached.
 | 3 | Websocket channel for live editing, if wanted
   | ⏳ not started
 |===
+
+== Deviations from the plan
+
+Phase 1:
+
+* *`GET /draft` always answers*, with `{scenario_version, is_stale, draft}` —
+  `draft` is `null` when there is none. That is how the editor learns which
+  scenario version a new draft starts from without `scenario_version` joining
+  `dto.Game`; the client sends it back as `base_scenario_version` on every
+  `PUT`, together with the `version` it replaces (`0` for the first write).
+* *The lock is one statement*: `INSERT … ON CONFLICT DO NOTHING` for version
+  0, `UPDATE … WHERE version = :v` otherwise, both `RETURNING`. No row back
+  means someone else won; the 409 body carries `properties.draft_version` and
+  `properties.draft_updated_at` of the draft that did.
+* *More write paths bump the version than listed above.* Besides the scenario
+  save, zip / bot upload and admin save: a level edited in the bot
+  (`upsert_level`, when the level is in a game), `add_level`, `unlink_level`
+  and `delete_level`. The bot's unlink handler now takes
+  `LevelCorrectUnlinker` from DI instead of `dao.level`, because the bump
+  writes the games table. `create_game` with levels does not bump — a new game
+  can have no draft.
+* *The 1 MiB cap is checked at the api edge*, by `Content-Length` and then by
+  the bytes received (413 `GameDraftTooLarge`). The body is already parsed by
+  then; the proxy's body limit stays the real wall against a huge upload.
+* The column is `updated_by_id`, after the convention of the other tables.
 
 == Open questions
 

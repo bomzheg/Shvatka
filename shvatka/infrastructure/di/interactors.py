@@ -25,6 +25,11 @@ from shvatka.core.games.admin_interactors import (
     AdminUpdateGameScenarioInteractor,
     AdminUploadGameFileInteractor,
 )
+from shvatka.core.games.draft_interactors import (
+    DiscardGameDraftInteractor,
+    GetGameDraftInteractor,
+    SaveGameDraftInteractor,
+)
 from shvatka.core.games.editor_interactors import (
     ChangeGameScenarioInteractor,
     ChangeGameStatusInteractor,
@@ -324,9 +329,7 @@ class GamePlayProvider(Provider):
 class GameEditProvider(Provider):
     scope = Scope.REQUEST
 
-    @provide
-    def my_games(self, dao: HolderDao) -> MyGamesInteractor:
-        return MyGamesInteractor(dao.game)
+    my_games = provide(MyGamesInteractor)
 
     @provide
     def my_game(self, dao: HolderDao) -> MyGameInteractor:
@@ -339,6 +342,10 @@ class GameEditProvider(Provider):
         return dao.game
 
     rename_game = provide(RenameGameInteractor)
+
+    get_draft = provide(GetGameDraftInteractor)
+    save_draft = provide(SaveGameDraftInteractor)
+    discard_draft = provide(DiscardGameDraftInteractor)
 
     game_scenario_editor = provide(GameScenarioEditorImpl, provides=GameScenarioEditor)
 

@@ -72,6 +72,7 @@ async def upsert_game(
         saved_level = await dao.upsert_gamed(author, level, game, number)
         await sync_files_for_level(saved_level, dao)
         levels.append(saved_level)
+    await dao.bump_scenario_version(game.id)
     await dao.commit()
     return game.to_full_game(levels)
 
@@ -104,6 +105,9 @@ async def update_game_scenario(
         saved_level = await dao.upsert_gamed(author, level, game, number)
         await sync_files_for_level(saved_level, dao)
         levels.append(saved_level)
+    await dao.bump_scenario_version(game.id)
+    # the draft became the scenario: it has nothing left to keep (SHEP-0016)
+    await dao.delete_draft(game.id)
     await dao.commit()
     return game.to_full_game(levels)
 
@@ -148,6 +152,7 @@ async def add_level(game: dto.Game, level: dto.Level, author: dto.Player, dao: L
     check_can_link_to_game(game=game, level=level, author=author)
     linked = await dao.link_to_game(level=level, game=game)
     await sync_files_for_level(linked, dao)
+    await dao.bump_scenario_version(game.id)
     await dao.commit()
 
 

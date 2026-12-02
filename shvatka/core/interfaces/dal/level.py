@@ -2,11 +2,12 @@ from typing import Protocol
 
 from shvatka.core.interfaces.dal.base import Committer
 from shvatka.core.interfaces.dal.file_link import LevelFilesDeleter, LevelFilesSyncDao
+from shvatka.core.interfaces.dal.game_draft import ScenarioVersionBumper
 from shvatka.core.models import dto
 from shvatka.core.models.dto import scn
 
 
-class LevelUpserter(Committer, LevelFilesSyncDao, Protocol):
+class LevelUpserter(Committer, LevelFilesSyncDao, ScenarioVersionBumper, Protocol):
     async def upsert_gamed(
         self,
         author: dto.Player,
@@ -42,7 +43,7 @@ class LevelByIdGetter(Protocol):
         raise NotImplementedError
 
 
-class LevelLinker(Committer, LevelFilesSyncDao, Protocol):
+class LevelLinker(Committer, LevelFilesSyncDao, ScenarioVersionBumper, Protocol):
     async def link_to_game(self, level: dto.Level, game: dto.Game) -> dto.GamedLevel:
         raise NotImplementedError
 
@@ -62,12 +63,14 @@ class LevelReorder(Protocol):
         raise NotImplementedError
 
 
-class LevelDeleter(Committer, LevelFilesDeleter, Protocol):
+class LevelDeleter(Committer, LevelFilesDeleter, ScenarioVersionBumper, Protocol):
     async def delete(self, level_id: int) -> None:
         raise NotImplementedError
 
 
-class LevelCorrectUnlinker(Committer, LevelUnlinker, LevelReorder, Protocol):
+class LevelCorrectUnlinker(
+    Committer, LevelUnlinker, LevelReorder, ScenarioVersionBumper, Protocol
+):
     pass
 
 

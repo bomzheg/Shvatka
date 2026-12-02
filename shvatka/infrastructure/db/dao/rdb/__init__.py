@@ -7,6 +7,7 @@ from .file_info import FileInfoDao
 from .forum_team import ForumTeamDAO
 from .forum_user import ForumUserDAO
 from .game import GameDao
+from .game_draft import GameDraftDao
 from .game_file import GameFileDao
 from .level import LevelDao
 from .level_file import LevelFileDao

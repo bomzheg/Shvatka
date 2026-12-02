@@ -67,6 +67,7 @@ def sh_exception_handler(
     elif isinstance(
         exc,
         exceptions.FileIsUsed
+        | exceptions.GameDraftConflict
         | exceptions.GameWouldBeRewritten
         | exceptions.SeasonAlreadyExists
         | exceptions.SlotAlreadyLinked
@@ -75,6 +76,8 @@ def sh_exception_handler(
     ):
         # a conflict the caller can resolve by asking and repeating the request
         status_code = 409
+    elif isinstance(exc, exceptions.GameDraftTooLarge):
+        status_code = 413
     elif isinstance(exc, exceptions.SHError):
         status_code = 422
     else:

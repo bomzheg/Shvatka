@@ -27,6 +27,8 @@ async def upsert_level(author: dto.Player, scenario: scn.LevelScenario, dao: Lev
     check_allow_be_author(author)
     result = await dao.upsert(author, scenario)
     await sync_files_for_level(result, dao)
+    if result.game_id is not None:
+        await dao.bump_scenario_version(result.game_id)
     await dao.commit()
     return result
 
@@ -37,6 +39,7 @@ async def unlink_level(level: dto.Level, author: dto.Player, dao: LevelCorrectUn
     await dao.unlink(level)
     if game_id:
         await dao.update_number_in_game(game_id)
+        await dao.bump_scenario_version(game_id)
     await dao.commit()
 
 
@@ -55,6 +58,8 @@ async def delete_level(level: dto.Level, author: dto.Player, dao: LevelDeleter) 
     # there is no ON DELETE CASCADE; drop the level's file links explicitly first.
     await dao.delete_level_files(level.db_id)
     await dao.delete(level.db_id)
+    if level.game_id is not None:
+        await dao.bump_scenario_version(level.game_id)
     await dao.commit()
 
 

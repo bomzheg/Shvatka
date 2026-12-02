@@ -400,3 +400,8 @@ overrides) lives in `pyproject.toml`.
   `DocPage` needs its `.adoc` to exist (the unit suite checks it), and the web ui
   keys off the **member name**, so renaming a member is a breaking change.
   SHEP-0007.
+- **A draft is never validated as a scenario; the levels tables are.**
+  `game_drafts` holds the web form as typed (only its rough shape is checked),
+  and only the scenario save turns it into levels. **Every write to a game's
+  levels calls `bump_scenario_version`** — a new path that forgets it leaves
+  drafts unaware the scenario moved under them. SHEP-0016.

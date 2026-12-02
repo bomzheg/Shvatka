@@ -4,7 +4,7 @@ from typing import Annotated, Any
 
 from adaptix import Retort
 from dishka.integrations.fastapi import FromDishka, inject
-from fastapi import APIRouter, Body, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Body, File, HTTPException, Query, Request, UploadFile
 from fastapi.params import Path
 from fastapi.responses import Response
 
@@ -13,6 +13,12 @@ from shvatka.api.app.utils.web_input import ApiInput
 from shvatka.api.games import requests, responses
 from shvatka.api.games.responses import MyRoleDto
 from shvatka.api.shared import responses as shared
+from shvatka.core.games.draft_interactors import (
+    DiscardGameDraftInteractor,
+    GetGameDraftInteractor,
+    SaveGameDraftInteractor,
+)
+from shvatka.core.games.drafts import DRAFT_MAX_BYTES
 from shvatka.core.games.editor_interactors import (
     ChangeGameScenarioInteractor,
     ChangeGameStatusInteractor,
@@ -54,6 +60,7 @@ from shvatka.core.services.game import (
     get_full_game,
 )
 from shvatka.core.services.scenario.files import get_file_metas
+from shvatka.core.utils.exceptions import GameDraftTooLarge
 from shvatka.core.views.game import EffectsKey, GameFinished, KeyShown
 from shvatka.infrastructure.db.dao.holder import HolderDao
 
@@ -69,9 +76,9 @@ logger = logging.getLogger(__name__)
 async def get_my_games_list(
     identity: FromDishka[ApiIdentityProvider],
     interactor: FromDishka[MyGamesInteractor],
-) -> shared.Page[shared.Game]:
+) -> shared.Page[responses.MyGame]:
     games = await interactor(identity=identity)
-    return shared.Page([shared.Game.from_core(game) for game in games])
+    return shared.Page([responses.MyGame.from_my_game(game) for game in games])
 
 
 @inject
@@ -267,6 +274,56 @@ async def change_my_game_release(
 
 
 @inject
+async def get_my_game_draft(
+    identity: FromDishka[ApiIdentityProvider],
+    interactor: FromDishka[GetGameDraftInteractor],
+    id_: Annotated[int, Path(alias="id")],
+) -> responses.GameDraftState:
+    """The game's draft, if any, and the scenario version a new one starts from."""
+    state = await interactor(game_id=id_, identity=identity)
+    return responses.GameDraftState.from_core(state)
+
+
+async def check_draft_size(request: Request) -> None:
+    """Refuse a draft over the cap — by its header first, then by what arrived."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > DRAFT_MAX_BYTES:
+        raise GameDraftTooLarge(text=f"draft of {declared} bytes is over {DRAFT_MAX_BYTES}")
+    received = len(await request.body())
+    if received > DRAFT_MAX_BYTES:
+        raise GameDraftTooLarge(text=f"draft of {received} bytes is over {DRAFT_MAX_BYTES}")
+
+
+@inject
+async def save_my_game_draft(
+    request: Request,
+    identity: FromDishka[ApiIdentityProvider],
+    interactor: FromDishka[SaveGameDraftInteractor],
+    id_: Annotated[int, Path(alias="id")],
+    body: Annotated[requests.GameDraftSave, Body()],
+) -> responses.GameDraft:
+    """Write the draft over `version`; 409 `GameDraftConflict` when it moved on."""
+    await check_draft_size(request)
+    draft = await interactor(
+        game_id=id_,
+        payload=body.payload,
+        version=body.version,
+        base_scenario_version=body.base_scenario_version,
+        identity=identity,
+    )
+    return responses.GameDraft.from_core(draft)
+
+
+@inject
+async def discard_my_game_draft(
+    identity: FromDishka[ApiIdentityProvider],
+    interactor: FromDishka[DiscardGameDraftInteractor],
+    id_: Annotated[int, Path(alias="id")],
+) -> None:
+    await interactor(game_id=id_, identity=identity)
+
+
+@inject
 async def delete_my_game_release(
     identity: FromDishka[ApiIdentityProvider],
     interactor: FromDishka[DeleteGameReleaseInteractor],
@@ -445,6 +502,9 @@ def setup() -> APIRouter:
     games_router.add_api_route("/my/{id}/keys/print", export_game_keys_to_print, methods=["GET"])
     games_router.add_api_route("/my/{id}/release", change_my_game_release, methods=["PUT"])
     games_router.add_api_route("/my/{id}/release", delete_my_game_release, methods=["DELETE"])
+    games_router.add_api_route("/my/{id}/draft", get_my_game_draft, methods=["GET"])
+    games_router.add_api_route("/my/{id}/draft", save_my_game_draft, methods=["PUT"])
+    games_router.add_api_route("/my/{id}/draft", discard_my_game_draft, methods=["DELETE"])
     games_router.add_api_route("/active", get_active_game, methods=["GET"])
     games_router.add_api_route("/active/me", get_my_role, methods=["GET"])
     games_router.add_api_route("/running/level/current", get_current_level, methods=["GET"])

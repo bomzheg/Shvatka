@@ -98,6 +98,7 @@ class AdminUpdateGameScenarioInteractor:
             linked = await self.dao.link_to_game(saved, game)
             await sync_files_for_level(linked, self.dao)
             levels.append(linked)
+        await self.dao.bump_scenario_version(game.id)
         await self.dao.commit()
         logger.warning("admin %s edited scenario of game %s", admin.id, game.id)
         return game.to_full_game(levels)

@@ -9,6 +9,7 @@ from .file_link import GameFile, LevelFile
 from .forum_team import ForumTeam
 from .forum_user import ForumUser
 from .game import Game
+from .game_draft import GameDraft
 from .level import Level
 from .levels_times import LevelTime
 from .log_keys import KeyTime

@@ -5,6 +5,7 @@ from adaptix import (
     P,
     Retort,
     TypeHint,
+    dumper,
     loader,
     name_mapping,
     validator,
@@ -58,6 +59,9 @@ REQUIRED_GAME_RECIPES = [
     ConcreteProxy(
         scn.HintsList, list[hints.TimeHint]
     ),  # internal class, can be broken in next adaptix version
+    # an ordered tuple in the domain, a json list on the wire — as when it was a set
+    dumper(P[action.KeyWinCondition].keys, list),
+    dumper(P[action.KeyEffectsCondition].keys, list),
     loader(scn.Conditions, lambda x: scn.Conditions(x), Chain.LAST),
     ConcreteProxy(
         scn.Conditions, list[action.AnyCondition]

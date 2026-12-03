@@ -68,7 +68,7 @@ class GameParser:
         self.hints: list[hints.BaseHint] = []
         self.time_hints: list[hints.TimeHint] = []
         self.level_number = 0
-        self.keys: set[str] = set()
+        self.keys: tuple[str, ...] = ()
         self.time: int = 0
         self.files: dict[str, BinaryIO] = {}
         self.files_meta: list[hints.FileMetaLightweight] = []
@@ -98,7 +98,7 @@ class GameParser:
                     ):
                         if self.keys:  # if not - it's first level
                             self.build_level()
-                        self.keys = {b.tail for b in element.xpath("./b")}
+                        self.keys = tuple(dict.fromkeys(b.tail for b in element.xpath("./b")))
                         self.level_number = int(prompt[1].strip("."))
                         continue
             if element.tag == "b" and element.text and len(element.text.split()) == 4:
@@ -268,7 +268,7 @@ class GameParser:
         self.levels.append(level)
         logger.debug("for game %s parsed level %s", self.id, self.level_number)
         self.time_hints = []
-        self.keys = set()
+        self.keys = ()
         self.time = 0
         self.level_number = 0
 

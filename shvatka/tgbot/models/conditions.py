@@ -1,7 +1,8 @@
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from shvatka.core.models.dto import action, scn
 from shvatka.core.models.dto.action import AnyCondition
+from shvatka.core.models.dto.action.keys import unique_keys
 
 
 class IncompleteConditions(scn.Conditions):
@@ -14,11 +15,11 @@ class IncompleteConditions(scn.Conditions):
         scn.Conditions.validate_all_timers_le_force(timers, force_level_up_time)
         self.conditions: Sequence[AnyCondition] = conditions
 
-    def replace_default_keys(self, keys: set[action.SHKey]) -> "IncompleteConditions":
+    def replace_default_keys(self, keys: Iterable[action.SHKey]) -> "IncompleteConditions":
         other_conditions = [
             c for c in self.conditions if not isinstance(c, action.KeyWinCondition)
         ]
-        return IncompleteConditions([*other_conditions, action.KeyWinCondition(keys)])
+        return IncompleteConditions([*other_conditions, action.KeyWinCondition(unique_keys(keys))])
 
     def replace_effects_conditions(
         self, conditions: list[action.KeyEffectsCondition]

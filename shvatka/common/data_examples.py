@@ -45,9 +45,9 @@ game_example = dto.FullGame(
                 id="level_100",
                 conditions=scn.Conditions(
                     [
-                        action.KeyWinCondition(keys={"SH1"}),
+                        action.KeyWinCondition(keys=("SH1",)),
                         action.KeyEffectsCondition(
-                            keys={"SHE1"},
+                            keys=("SHE1",),
                             effects=action.Effects(
                                 id=UUID("019d2165-81a1-707b-926d-04921bf92158"),
                                 hints_=[
@@ -123,7 +123,7 @@ game_example = dto.FullGame(
                 id="level_101",
                 conditions=scn.Conditions(
                     [
-                        action.KeyWinCondition(keys={"SH2"}),
+                        action.KeyWinCondition(keys=("SH2",)),
                     ]
                 ),
                 time_hints=scn.HintsList(
@@ -191,7 +191,7 @@ game_example = dto.FullGame(
                 id="level_102",
                 conditions=scn.Conditions(
                     [
-                        action.KeyWinCondition(keys={"SH3"}),
+                        action.KeyWinCondition(keys=("SH3",)),
                     ]
                 ),
                 time_hints=scn.HintsList(
@@ -259,7 +259,7 @@ game_example = dto.FullGame(
                 id="level_103",
                 conditions=scn.Conditions(
                     [
-                        action.KeyWinCondition(keys={"SH4"}),
+                        action.KeyWinCondition(keys=("SH4",)),
                     ]
                 ),
                 time_hints=scn.HintsList(

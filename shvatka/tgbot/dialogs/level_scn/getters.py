@@ -32,7 +32,7 @@ async def get_level_data(dialog_manager: DialogManager, retort: FromDishka[Retor
     conditions = retort.load(dumped_conditions, list[action.AnyCondition])
     effects_key = [c for c in conditions if isinstance(c, action.KeyEffectsCondition)]
 
-    keys: set[action.SHKey] = get_keys_default_condition(conditions)
+    keys: tuple[action.SHKey, ...] = get_keys_default_condition(conditions)
     timers: Sequence[action.LevelTimerEffectsCondition] = [
         condition
         for condition in conditions

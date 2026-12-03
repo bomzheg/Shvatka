@@ -27,6 +27,12 @@ if typing.TYPE_CHECKING:
 SHKey: typing.TypeAlias = str
 
 
+def unique_keys(keys: typing.Iterable[SHKey]) -> tuple[SHKey, ...]:
+    # in the order the author wrote them: a set would reshuffle them on every
+    # dump, since str hashing is randomised per process
+    return tuple(dict.fromkeys(keys))
+
+
 MIN_BONUS_MINUTES = -600
 MAX_BONUS_MINUTES = 60
 
@@ -113,8 +119,11 @@ class KeyCondition(Condition, metaclass=abc.ABCMeta):
 
 @dataclass
 class KeyWinCondition(KeyCondition):
-    keys: set[SHKey]  # all keys are required
+    keys: tuple[SHKey, ...]  # all keys are required
     type: Literal["WIN_KEY"] = ConditionType.WIN_KEY.name
+
+    def __post_init__(self) -> None:
+        self.keys = unique_keys(self.keys)
 
     def check(self, action: Action, state_holder: "StateHolder") -> Decision:
         if not isinstance(action, TypedKeyAction):
@@ -146,7 +155,7 @@ class KeyWinCondition(KeyCondition):
         )
 
     def get_keys(self) -> set[SHKey]:
-        return self.keys
+        return set(self.keys)
 
     def get_guids(self) -> list[str]:
         return []
@@ -159,9 +168,12 @@ class KeyEffectsDecision(TypedKeyDecision, EffectsDecision):
 
 @dataclass(kw_only=True, frozen=True)
 class KeyEffectsCondition(KeyCondition, EffectsCondition):
-    keys: set[SHKey]  # all keys are required
+    keys: tuple[SHKey, ...]  # all keys are required
     effects: Effects
     type: Literal["EFFECTS_KEY"] = ConditionType.EFFECTS_KEY.name
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "keys", unique_keys(self.keys))
 
     def check(self, action: Action, state_holder: "StateHolder") -> Decision:
         if not isinstance(action, TypedKeyAction):
@@ -189,7 +201,7 @@ class KeyEffectsCondition(KeyCondition, EffectsCondition):
         )
 
     def get_keys(self) -> set[SHKey]:
-        return self.keys
+        return set(self.keys)
 
     def _get_key_type(self, action: TypedKeyAction) -> enums.KeyType:
         return enums.KeyType.effects if self._is_correct(action) else enums.KeyType.wrong

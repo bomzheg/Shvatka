@@ -335,6 +335,10 @@ overrides) lives in `pyproject.toml`.
 - **Write comments and docstrings in English.** Older Russian ones are expected
   and need no translation. User-facing strings (bot replies, report headers)
   stay Russian.
+- **Keys of a condition are an ordered tuple, never a set.** A `set[str]` dumps
+  in hash order, which python randomises per process, so the author's order
+  came back shuffled on every restart. Build them with `unique_keys(...)`
+  (drops repeats, keeps the first); check them through `get_keys()`.
 - **Don't add docstrings by default.** Names, types and the SHEP explain the
   code; a docstring that restates them is noise. Write one only for a real
   reason the code can't show — a non-obvious contract (what `None` means, a

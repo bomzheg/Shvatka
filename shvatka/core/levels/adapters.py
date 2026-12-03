@@ -1,0 +1,25 @@
+from typing import Protocol
+
+from shvatka.core.interfaces.dal.base import Committer
+from shvatka.core.interfaces.dal.file_link import LevelFilesSyncDao
+from shvatka.core.interfaces.dal.game_draft import ScenarioVersionBumper
+from shvatka.core.interfaces.dal.level import FreeLevelNameChecker, LevelByIdGetter
+from shvatka.core.models import dto
+from shvatka.core.models.dto import scn
+
+
+class FreeLevelCreator(Committer, LevelFilesSyncDao, FreeLevelNameChecker, Protocol):
+    async def create_free_level(
+        self, author: dto.Player, scenario: scn.LevelScenario
+    ) -> dto.Level:
+        raise NotImplementedError
+
+
+class LevelScenarioEditor(
+    Committer, LevelFilesSyncDao, ScenarioVersionBumper, LevelByIdGetter, Protocol
+):
+    async def get_game_by_id(self, game_id: int) -> dto.Game:
+        raise NotImplementedError
+
+    async def update_scenario(self, level: dto.Level, scenario: scn.LevelScenario) -> dto.Level:
+        raise NotImplementedError

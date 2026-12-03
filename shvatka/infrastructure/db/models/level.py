@@ -73,7 +73,8 @@ class Level(Base):
     scenario: Mapped[scn.LevelScenario] = mapped_column(ScenarioField)
 
     __table_args__ = (
-        UniqueConstraint("author_id", "name_id"),
+        UniqueConstraint("game_id", "name_id"),
+        Index("ix__levels__author_id", "author_id"),
         Index("ix__levels__game_id_number_in_game", "game_id", "number_in_game"),
     )
 

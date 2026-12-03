@@ -66,9 +66,6 @@ class AdminGameScenarioEditor(GameScenarioEditor, GameAuthorTransferer, Protocol
     async def transfer_levels(self, game: dto.Game, new_author: dto.Player) -> None:
         raise NotImplementedError
 
-    async def link_to_game(self, level: dto.Level, game: dto.Game) -> dto.GamedLevel:
-        raise NotImplementedError
-
 
 class GameRuntimePurger(Protocol):
     async def get_level_time_ids(self, game: dto.Game) -> list[int]:

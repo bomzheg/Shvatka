@@ -5,7 +5,7 @@
 |===
 | SHEP | 0017
 | Title | Level names are unique per game
-| Status | `Draft`
+| Status | `Partially implemented`
 | Created | 2026-12-03
 | Updated | 2026-12-03
 | Related | —
@@ -187,13 +187,21 @@ later.
 
 | 1 | Constraint migration, DAO lookups by game / id, scenario save by game,
       duplicate-id check in `GameScenario`, link check, bot create/edit split,
-      routing by game. Tests. | ⏳ not started
+      routing by game. Tests. | ✅ done
 | 2 | Constructor: default level id `lvl_<n>` (cosmetic). | ⏳ not started
 |===
 
 == Deviations from the plan
 
-None yet.
+* `unlink_all(game)` no longer filters by the game's author. The scenario save
+  reads *all* the game's levels to match them by name, so it must also unlink
+  all of them; otherwise a level of another author left in the game would keep
+  its `number_in_game` next to the new ones.
+* The edit interactor refuses a scenario whose `id` differs from the level's
+  `name_id` instead of renaming the row. The bot never sends one; the check
+  keeps a future caller from renaming through the back door.
+* `AdminGameScenarioEditor.link_to_game` is gone: the admin editor saves levels
+  through the same `save_game_levels` as an author.
 
 == Open questions
 

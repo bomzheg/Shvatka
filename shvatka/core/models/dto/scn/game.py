@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -20,6 +21,12 @@ class GameScenario:
 
     def __post_init__(self) -> None:
         levels_ids = {level.id for level in self.levels}
+        if len(levels_ids) != len(self.levels):
+            counts = Counter(level.id for level in self.levels)
+            duplicates = [id_ for id_, count in counts.items() if count > 1]
+            raise exceptions.GameError(
+                f"Level ids must be unique in a game, but {duplicates} are repeated"
+            )
         for level in self.levels:
             for effect in level.get_effects():
                 if not effect.is_routed_level_up():

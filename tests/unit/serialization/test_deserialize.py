@@ -20,8 +20,8 @@ from shvatka.core.models.dto.hints import (
 )
 from shvatka.core.models.dto.scn import RawGameScenario
 from shvatka.core.models.enums import HintType
-from shvatka.core.services.level import load_level
 from shvatka.core.services.scenario.game_ops import parse_game, parse_uploaded_game
+from shvatka.core.services.scenario.level_ops import load_level
 from shvatka.core.utils import exceptions
 from shvatka.core.utils.exceptions import ScenarioNotCorrect
 from shvatka.core.views.texts import render_hints

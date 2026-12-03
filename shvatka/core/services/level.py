@@ -1,36 +1,40 @@
-from adaptix import Retort
+from collections.abc import Sequence
 
 from shvatka.core.interfaces.dal.level import (
+    GameLevelsWriter,
     LevelByIdGetter,
     LevelCorrectUnlinker,
     LevelDeleter,
-    LevelUpserter,
     MyLevelsGetter,
 )
 from shvatka.core.models import dto
 from shvatka.core.models.dto import scn
-from shvatka.core.players.player import check_allow_be_author
 from shvatka.core.rules.level import check_can_edit, check_is_author, check_is_org
 from shvatka.core.services.scenario.files import sync_files_for_level
-from shvatka.core.services.scenario.level_ops import load_level
 
 
-async def upsert_raw_level(
-    level_data: dict, author: dto.Player, retort: Retort, dao: LevelUpserter
-) -> dto.Level:
-    check_allow_be_author(author)
-    scenario = load_level(level_data, retort)
-    return await upsert_level(author, scenario, dao)
+async def save_game_levels(
+    author: dto.Player,
+    game: dto.Game,
+    levels: Sequence[scn.LevelScenario],
+    dao: GameLevelsWriter,
+) -> list[dto.GamedLevel]:
+    """Make `levels` the levels of `game`, matched to its current ones by name_id (SHEP-0017).
 
-
-async def upsert_level(author: dto.Player, scenario: scn.LevelScenario, dao: LevelUpserter):
-    check_allow_be_author(author)
-    result = await dao.upsert(author, scenario)
-    await sync_files_for_level(result, dao)
-    if result.game_id is not None:
-        await dao.bump_scenario_version(result.game_id)
-    await dao.commit()
-    return result
+    A level that keeps its name keeps its row; a level the scenario drops becomes free.
+    Free levels and other games' levels are never adopted, whatever their names.
+    """
+    current = {level.name_id: level for level in await dao.get_game_levels(game)}
+    await dao.unlink_all(game)
+    saved_levels = []
+    for number, level in enumerate(levels):
+        if existing := current.get(level.id):
+            saved = await dao.update_gamed(existing, level, game, number)
+        else:
+            saved = await dao.create_gamed(author, level, game, number)
+        await sync_files_for_level(saved, dao)
+        saved_levels.append(saved)
+    return saved_levels
 
 
 async def unlink_level(level: dto.Level, author: dto.Player, dao: LevelCorrectUnlinker):

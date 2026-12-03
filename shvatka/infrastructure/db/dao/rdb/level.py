@@ -2,15 +2,12 @@ import typing
 from datetime import datetime, tzinfo
 
 from sqlalchemy import ScalarResult, Text, cast, or_, select, update
-from sqlalchemy.exc import NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, joinedload
 
 from shvatka.core.models import dto
 from shvatka.core.models.dto.scn.level import LevelScenario
 from shvatka.core.models.enums import GameStatus
-from shvatka.core.rules.game import check_game_editable
-from shvatka.core.rules.level import check_can_link_to_game
 from shvatka.core.search.dto import LevelWithGame
 from shvatka.infrastructure.db import models
 
@@ -23,17 +20,7 @@ class LevelDao(BaseDAO[models.Level]):
     ) -> None:
         super().__init__(models.Level, session, clock=clock)
 
-    async def upsert_gamed(
-        self,
-        author: dto.Player,
-        scn: LevelScenario,
-        game: dto.Game,
-        no_in_game: int,
-    ) -> dto.GamedLevel:
-        level = await self.upsert(author, scn, game, no_in_game)
-        return typing.cast(dto.GamedLevel, level)
-
-    async def upsert(
+    async def create(
         self,
         author: dto.Player,
         scn: LevelScenario,
@@ -41,46 +28,73 @@ class LevelDao(BaseDAO[models.Level]):
         no_in_game: int | None = None,
     ) -> dto.Level:
         assert (game is None) == (no_in_game is None)
-        try:
-            level = await self._get_by_author_and_scn(author, scn)
-        except NoResultFound:
-            level = models.Level(
-                author_id=author.id,
-                name_id=scn.id,
-            )
-            self._save(level)
-        else:
-            if game_ := level.game:
-                check_game_editable(game_.to_dto(author))
-        level.scenario = scn
-        if game is not None and no_in_game is not None:
-            check_can_link_to_game(game, level.to_dto(author), author)
-            level.game_id = game.id
-            level.number_in_game = no_in_game
+        level = models.Level(
+            author_id=author.id,
+            name_id=scn.id,
+            scenario=scn,
+            game_id=game.id if game is not None else None,
+            number_in_game=no_in_game,
+        )
+        self._save(level)
         await self._flush(level)
         return level.to_dto(author)
 
-    async def _get_by_author_and_scn(self, author: dto.Player, scn: LevelScenario) -> models.Level:
-        return await self._get_by_author_and_name_id(author, scn.id)
+    async def update_gamed(
+        self,
+        level: dto.Level,
+        scn: LevelScenario,
+        game: dto.Game,
+        no_in_game: int,
+    ) -> dto.GamedLevel:
+        assert level.name_id == scn.id
+        row = await self._get_by_id(level.db_id)
+        row.scenario = scn
+        row.game_id = game.id
+        row.number_in_game = no_in_game
+        await self._flush(row)
+        return row.to_gamed_dto(level.author)
 
-    async def _get_by_author_and_name_id(self, author: dto.Player, name_id: str) -> models.Level:
+    async def update_scenario(self, level: dto.Level, scn: LevelScenario) -> dto.Level:
+        assert level.name_id == scn.id
+        row = await self._get_by_id(level.db_id)
+        row.scenario = scn
+        await self._flush(row)
+        return row.to_dto(level.author)
+
+    async def get_by_game_and_name_id(self, game: dto.Game, name_id: str) -> dto.Level | None:
         result: ScalarResult[models.Level] = await self.session.scalars(
             select(models.Level)
-            .options(joinedload(models.Level.game))
+            .options(joinedload(models.Level.author).joinedload(models.Player.user))
+            .where(
+                models.Level.game_id == game.id,
+                models.Level.name_id == name_id,
+            )
+        )
+        level = result.one_or_none()
+        if level is None:
+            return None
+        return level.to_dto(level.author.to_dto_user_prefetched())
+
+    async def get_game_levels(self, game: dto.Game) -> list[dto.Level]:
+        result: ScalarResult[models.Level] = await self.session.scalars(
+            select(models.Level)
+            .options(joinedload(models.Level.author).joinedload(models.Player.user))
+            .where(models.Level.game_id == game.id)
+            .order_by(models.Level.number_in_game)
+        )
+        return [level.to_dto(level.author.to_dto_user_prefetched()) for level in result.all()]
+
+    async def is_free_name_id_exist(self, author: dto.Player, name_id: str) -> bool:
+        result = await self.session.scalars(
+            select(models.Level.id)
             .where(
                 models.Level.name_id == name_id,
                 models.Level.author_id == author.id,
+                models.Level.game_id.is_(None),
             )
+            .limit(1)
         )
-        return result.one()
-
-    async def get_by_author_and_name_id(
-        self, author: dto.Player, name_id: str
-    ) -> dto.Level | None:
-        try:
-            return (await self._get_by_author_and_name_id(author, name_id)).to_dto(author)
-        except NoResultFound:
-            return None
+        return result.one_or_none() is not None
 
     async def get_all_my(self, author: dto.Player) -> list[dto.Level]:
         result: ScalarResult[models.Level] = await self.session.scalars(
@@ -136,21 +150,10 @@ class LevelDao(BaseDAO[models.Level]):
             update(models.Level).where(models.Level.id == level.db_id).values(game_id=None)
         )
 
-    async def is_name_id_exist(self, name_id: str, author: dto.Player) -> bool:
-        result = await self.session.scalars(
-            select(models.Level.id).where(
-                models.Level.name_id == name_id, models.Level.author_id == author.id
-            )
-        )
-        return result.one_or_none() is not None
-
     async def unlink_all(self, game: dto.Game):
         await self.session.execute(
             update(models.Level)
-            .where(
-                models.Level.game_id == game.id,
-                models.Level.author_id == game.author.id,
-            )
+            .where(models.Level.game_id == game.id)
             .values(
                 game_id=None,
                 number_in_game=None,

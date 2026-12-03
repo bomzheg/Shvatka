@@ -8,15 +8,14 @@ from aiogram_dialog.widgets.kbd import Button
 from dishka import FromDishka
 from dishka.integrations.aiogram_dialog import inject
 
-from shvatka.core.interfaces.dal.game import GameUpserter
 from shvatka.core.interfaces.identity import IdentityProvider
-from shvatka.core.models import dto
+from shvatka.core.levels.interactors import CreateLevelInteractor, EditLevelInteractor
 from shvatka.core.models.dto import action, hints, scn
 from shvatka.core.models.dto.action.keys import unique_keys
 from shvatka.core.models.dto.scn.level import (
     get_keys_default_condition,
 )
-from shvatka.core.services.level import get_by_id, upsert_level
+from shvatka.core.services.level import get_by_id
 from shvatka.core.utils.input_validation import (
     is_multiple_keys_normal,
     validate_level_id,
@@ -47,24 +46,14 @@ async def process_id(
     identity: FromDishka[IdentityProvider],
 ):
     author = await identity.get_required_player()
-    if lvl := await dao.level.get_by_author_and_name_id(author, name_id):
-        await raise_restrict_rewrite_level(m, author, lvl, dao)
+    if await dao.level.is_free_name_id_exist(author, name_id):
+        await m.answer(
+            "У тебя уже есть уровень с таким id без игры. "
+            "Для редактирования воспользуйся меню редактирования"
+        )
         return
     manager.dialog_data["level_id"] = name_id
     await manager.next()
-
-
-async def raise_restrict_rewrite_level(
-    m: Message, author: dto.Player, lvl: dto.Level, dao: HolderDao
-) -> None:
-    game_error_msg = ""
-    if lvl.game_id:
-        game = await dao.game.get_by_id(lvl.game_id, author)
-        game_error_msg = f" и используется в {game.name}"
-    await m.answer(
-        f"Этот id уровня уже занят тобой{game_error_msg}. "
-        f"Для редактирования воспользуйся меню редактирования"
-    )
 
 
 def convert_keys(text: str) -> list[str]:
@@ -166,6 +155,7 @@ async def on_start_level_edit(
     author = await identity.get_required_player()
     level = await get_by_id(start_data["level_id"], author, dao.level)
     manager.dialog_data["level_id"] = level.name_id
+    manager.dialog_data["level_db_id"] = level.db_id
     manager.dialog_data["game_id"] = level.game_id
     manager.dialog_data["time_hints"] = retort.dump(level.scenario.time_hints)
     manager.dialog_data["conditions"] = retort.dump(level.scenario.conditions)
@@ -304,10 +294,9 @@ async def save_level(
     manager: DialogManager,
     identity: FromDishka[IdentityProvider],
     retort: FromDishka[Retort],
-    dao: FromDishka[HolderDao],
-    game_upserter: FromDishka[GameUpserter],
+    create_level: FromDishka[CreateLevelInteractor],
+    edit_level: FromDishka[EditLevelInteractor],
 ):
-    author = await identity.get_required_player()
     data = manager.dialog_data
     id_ = data["level_id"]
     time_hints = retort.load(data["time_hints"], list[hints.TimeHint])
@@ -319,7 +308,10 @@ async def save_level(
         conditions=conditions,
         __model_version__=1,
     )
-    level = await upsert_level(author=author, scenario=level_scn, dao=game_upserter)
+    if (level_db_id := data.get("level_db_id")) is not None:
+        level = await edit_level(level_db_id, level_scn, identity)
+    else:
+        level = await create_level(level_scn, identity)
     await manager.done(result={"level": retort.dump(level)})
     await c.answer(text="Уровень успешно сохранён")
 

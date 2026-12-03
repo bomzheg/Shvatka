@@ -36,6 +36,7 @@ from shvatka.core.rules.level import (
 from shvatka.core.rules.level import (
     check_is_author as check_is_level_author,
 )
+from shvatka.core.services.level import save_game_levels
 from shvatka.core.services.scenario.files import (
     get_file_contents,
     get_file_metas,
@@ -66,12 +67,7 @@ async def upsert_game(
     guids = await upsert_files(author, raw_scn.files, game_scn.files, dao, file_gateway)
     check_all_files_saved(game=game_scn, guids=guids)
     game = await dao.upsert_game(author, game_scn)
-    await dao.unlink_all(game)
-    levels = []
-    for number, level in enumerate(game_scn.levels):
-        saved_level = await dao.upsert_gamed(author, level, game, number)
-        await sync_files_for_level(saved_level, dao)
-        levels.append(saved_level)
+    levels = await save_game_levels(author, game, game_scn.levels, dao)
     await dao.bump_scenario_version(game.id)
     await dao.commit()
     return game.to_full_game(levels)
@@ -99,12 +95,7 @@ async def update_game_scenario(
             )
         await dao.rename_game(game, game_scn.name)
         game.name = game_scn.name
-    await dao.unlink_all(game)
-    levels = []
-    for number, level in enumerate(game_scn.levels):
-        saved_level = await dao.upsert_gamed(author, level, game, number)
-        await sync_files_for_level(saved_level, dao)
-        levels.append(saved_level)
+    levels = await save_game_levels(author, game, game_scn.levels, dao)
     await dao.bump_scenario_version(game.id)
     # the draft became the scenario: it has nothing left to keep (SHEP-0016)
     await dao.delete_draft(game.id)
@@ -123,10 +114,12 @@ async def create_game(
     check_allow_be_author(author)
     await check_new_game_name_available(name=name, author=author, dao=dao)
     game = await dao.create_game(author, name)
+    linked_levels: list[dto.Level] = []
     for level in levels:
-        check_can_link_to_game(game, level)
+        check_can_link_to_game(game, level, linked_levels, author)
         linked = await dao.link_to_game(level, game)
         await sync_files_for_level(linked, dao)
+        linked_levels.append(linked)
     await dao.commit()
     return game
 
@@ -149,7 +142,9 @@ async def add_level(game: dto.Game, level: dto.Level, author: dto.Player, dao: L
     check_can_read(game=game, player=author)
     check_game_editable(game=game)
     check_is_level_author(level=level, player=author)
-    check_can_link_to_game(game=game, level=level, author=author)
+    check_can_link_to_game(
+        game=game, level=level, game_levels=await dao.get_game_levels(game), author=author
+    )
     linked = await dao.link_to_game(level=level, game=game)
     await sync_files_for_level(linked, dao)
     await dao.bump_scenario_version(game.id)

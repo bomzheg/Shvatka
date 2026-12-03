@@ -48,8 +48,8 @@ game_writer = Dialog(
         Const("<b>Уровни</b>\n\nВыбери уровни которые нужно добавить"),
         SmartScrollingGroup(
             Multiselect(
-                Format("✓ {item.name_id}"),
-                Format("{item.name_id}"),
+                Format("✓ {item.name_id} #{item.db_id}"),
+                Format("{item.name_id} #{item.db_id}"),
                 id="my_free_level_ids",
                 item_id_getter=lambda x: x.db_id,
                 items="levels",
@@ -111,7 +111,7 @@ game_editor = Dialog(
         Const("<b>Уровни</b>\n\nВыбери уровни которые нужно добавить"),
         SmartScrollingGroup(
             Select(
-                Format("{item.name_id}"),
+                Format("{item.name_id} #{item.db_id}"),
                 id="level_select",
                 item_id_getter=lambda x: x.db_id,
                 items="levels",

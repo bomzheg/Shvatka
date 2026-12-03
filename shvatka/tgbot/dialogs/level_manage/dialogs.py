@@ -35,7 +35,7 @@ levels_list = Dialog(
         Const("Уровни"),
         SmartScrollingGroup(
             Select(
-                Format("{item.name_id}"),
+                Format("{item.name_id} #{item.db_id}"),
                 id="levels_select",
                 items="levels",
                 item_id_getter=lambda x: x.db_id,
@@ -57,7 +57,7 @@ levels_list = Dialog(
 level_manage = Dialog(
     Window(
         Jinja(
-            "Уровень <b>{{level.name_id}}</b>\n"
+            "Уровень <b>{{level.name_id}}</b> #{{level.db_id}}\n"
             "{% if time_hints %}"
             "{{time_hints | time_hints}}"
             "{% else %}"

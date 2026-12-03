@@ -32,6 +32,8 @@ def check_can_edit(level: dto.Level, author: dto.Player, game: dto.Game | None =
 def check_can_link_to_game(
     game: dto.Game,
     level: dto.Level,
+    # not a FullGame: create_game links levels one by one into a game it has just
+    # created, so the levels to check against are the ones linked so far
     game_levels: Iterable[dto.Level],
     author: dto.Player | None = None,
 ):

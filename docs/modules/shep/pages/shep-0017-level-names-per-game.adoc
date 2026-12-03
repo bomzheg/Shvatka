@@ -86,8 +86,13 @@ level because of its name would be absurd.
 
 Instead, *creating* a free level checks that the author has no free level with
 that `name_id`, and refuses if they do. Duplicates that arise later by unlinking
-are allowed. Free levels are listed, picked and linked by `db_id`, so a
-duplicate is never ambiguous.
+(including a re-uploaded scenario with fewer levels) are allowed. Free levels
+are listed, picked and linked by `db_id`, so a duplicate is never ambiguous.
+
+To make that true for a person too, every place in the interface that shows a
+free level shows its `db_id` next to the name (`final #123`): the bot's "my
+levels" list, the level pickers in game creation and game editing, and the
+level card. The web UI doesn't list free levels.
 
 Alternative considered: the partial unique index, with automatic renaming of an
 unlinked level that collides. It was rejected because renaming changes the
@@ -169,8 +174,8 @@ later.
   name collision.
 * Re-uploading a game no longer pulls in free levels with matching names. An
   author who relied on that has to link the level explicitly.
-* An author can end up with several free levels with the same name. The bot's
-  lists show them by name, so they look alike, but each is picked by its id.
+* An author can end up with several free levels with the same name. They are
+  told apart by the `db_id` shown next to the name.
 * The migration is reversible only while no author has two levels with the same
   name. The downgrade fails on such data, which is acceptable.
 

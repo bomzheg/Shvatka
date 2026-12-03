@@ -12,6 +12,7 @@ from shvatka.core.interfaces.dal.game import GameUpserter
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.models import dto
 from shvatka.core.models.dto import action, hints, scn
+from shvatka.core.models.dto.action.keys import unique_keys
 from shvatka.core.models.dto.scn.level import (
     get_keys_default_condition,
 )
@@ -222,7 +223,7 @@ async def start_level_keys(
         state=states.LevelKeysSG.keys,
         data={
             "level_id": manager.dialog_data["level_id"],
-            "keys": retort.dump(keys, set[action.SHKey]),
+            "keys": retort.dump(keys, tuple[action.SHKey, ...]),
         },
     )
 
@@ -245,7 +246,7 @@ async def start_effects_keys(
             ),
             "keys": retort.dump(
                 get_keys_default_condition(conditions),
-                set[action.SHKey],
+                tuple[action.SHKey, ...],
             ),
             "game_id": manager.dialog_data.get("game_id", None),
         },
@@ -508,7 +509,7 @@ async def save_effects_condition(
     if effects is None:
         return
     condition = action.KeyEffectsCondition(
-        keys=set(manager.dialog_data["keys"]),
+        keys=unique_keys(manager.dialog_data["keys"]),
         effects=retort.load(effects, action.Effects),
     )
     await manager.done({"effects_condition": condition})

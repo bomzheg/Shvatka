@@ -28,12 +28,12 @@ def timer_condition() -> scn.Conditions:
 
 
 def test_create_one_key():
-    c = scn.Conditions([action.KeyWinCondition({keys.SHKey("SH321")})])
+    c = scn.Conditions([action.KeyWinCondition((keys.SHKey("SH321"),))])
     assert len(c) == 1
     assert len(c.get_keys()) == 1
     actual = c[0]
     assert isinstance(actual, action.KeyWinCondition)
-    assert actual.keys == {keys.SHKey("SH321")}
+    assert actual.keys == (keys.SHKey("SH321"),)
     assert c.get_keys() == {keys.SHKey("SH321")}
 
 

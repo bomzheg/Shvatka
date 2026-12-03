@@ -11,6 +11,7 @@ from shvatka.core.models.dto.action.keys import (
     KeyEffectsCondition,
     KeyWinCondition,
     SHKey,
+    unique_keys,
 )
 from shvatka.core.models.dto.hints import AnyHint, TimeHint
 from shvatka.core.models.dto.hints.time_hint import EnumeratedTimeHint
@@ -227,11 +228,11 @@ class Conditions(Sequence[action.AnyCondition]):
                     ),
                 )
 
-    def replace_default_keys(self, keys: set[action.SHKey]) -> "Conditions":
+    def replace_default_keys(self, keys: Iterable[action.SHKey]) -> "Conditions":
         other_conditions = [
             c for c in self.conditions if not isinstance(c, action.KeyWinCondition)
         ]
-        return Conditions([*other_conditions, action.KeyWinCondition(keys)])
+        return Conditions([*other_conditions, action.KeyWinCondition(unique_keys(keys))])
 
     def get_keys(self) -> set[action.SHKey]:
         result: set[SHKey] = set()
@@ -310,9 +311,11 @@ class Conditions(Sequence[action.AnyCondition]):
         return self.conditions == other.conditions
 
 
-def get_keys_default_condition(conditions: Sequence[action.AnyCondition]) -> set[action.SHKey]:
+def get_keys_default_condition(
+    conditions: Sequence[action.AnyCondition],
+) -> tuple[action.SHKey, ...]:
     key_conditions = Conditions.get_conditions_type(conditions, action.KeyWinCondition)
-    return key_conditions[0].keys if key_conditions else set()
+    return key_conditions[0].keys if key_conditions else ()
 
 
 @dataclass

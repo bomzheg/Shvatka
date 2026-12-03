@@ -7,7 +7,7 @@ from shvatka.core.models.dto import action
 
 @dataclass
 class Key:
-    keys: set[action.SHKey]
+    keys: tuple[action.SHKey, ...]
     description: str
 
 

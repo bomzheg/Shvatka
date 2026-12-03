@@ -266,10 +266,10 @@ def make_game(levels_keys: list[tuple[str, ...]]) -> dto.FullGame:
                     [hints.TimeHint(time=0, hint=[hints.TextHint(text="загадка")])]
                 ),
                 conditions=scn.Conditions(
-                    [action.KeyWinCondition({keys[0]})]
+                    [action.KeyWinCondition((keys[0],))]
                     + [
                         action.KeyEffectsCondition(
-                            keys={key},
+                            keys=(key,),
                             effects=action.Effects(id=uuid.uuid4(), bonus_minutes=10),
                         )
                         for key in keys[1:]

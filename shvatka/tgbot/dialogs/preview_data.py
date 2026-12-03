@@ -222,7 +222,7 @@ PREVIEW_SPY_ORG = {
     "org": PREVIEW_ORG,
 }
 
-PREVIEW_KEYS = {"СХПОНИ", "СХДРУЖБА"}
+PREVIEW_KEYS = ("СХПОНИ", "СХДРУЖБА")
 PREVIEW_HINTS: list[hints.AnyHint] = [
     hints.TextHint(text="Загадка уровня: где живёт Пинки Пай?"),
     hints.GPSHint(latitude=55.75, longitude=37.61),
@@ -258,7 +258,7 @@ PREVIEW_ROUTED_EFFECTS = action.Effects(
 PREVIEW_TIMER = action.LevelTimerEffectsCondition(action_time=30, effects=PREVIEW_EFFECTS)
 PREVIEW_TIMERS = [PREVIEW_TIMER]
 PREVIEW_KEY_EFFECTS_CONDITION = action.KeyEffectsCondition(
-    keys={"СХБОНУС"},
+    keys=("СХБОНУС",),
     effects=PREVIEW_EFFECTS,
 )
 PREVIEW_EFFECTS_CONDITIONS = list(enumerate([PREVIEW_KEY_EFFECTS_CONDITION]))

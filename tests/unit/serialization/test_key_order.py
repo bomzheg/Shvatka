@@ -28,7 +28,7 @@ def test_repeated_keys_collapse_to_the_first():
     assert condition.keys == ("SH2", "SH1", "SH3")
 
 
-def test_frozen_effects_condition_dedups_too():
+def test_effects_condition_dedups_too():
     condition = action.KeyEffectsCondition(
         keys=("SHB", "SHB", "SHA"), effects=action.Effects(id=uuid.uuid4())
     )

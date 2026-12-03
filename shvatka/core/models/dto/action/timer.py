@@ -95,7 +95,7 @@ class LevelTimerCondition(Condition, metaclass=abc.ABCMeta):
         return decision
 
 
-@dataclass(kw_only=True, frozen=True)
+@dataclass(kw_only=True)
 class LevelTimerEffectsCondition(LevelTimerCondition, EffectsCondition):
     action_time: int
     """minutes"""

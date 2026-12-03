@@ -61,7 +61,7 @@ class NoActionDecision(Decision):
     type: Literal[DecisionType.NO_ACTION] = DecisionType.NO_ACTION
 
 
-@dataclass(kw_only=True, frozen=True)
+@dataclass(kw_only=True)
 class EffectsCondition(Condition, metaclass=abc.ABCMeta):
     effects: Effects
 

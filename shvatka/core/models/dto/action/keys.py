@@ -166,14 +166,14 @@ class KeyEffectsDecision(TypedKeyDecision, EffectsDecision):
     pass
 
 
-@dataclass(kw_only=True, frozen=True)
+@dataclass(kw_only=True)
 class KeyEffectsCondition(KeyCondition, EffectsCondition):
     keys: tuple[SHKey, ...]  # all keys are required
     effects: Effects
     type: Literal["EFFECTS_KEY"] = ConditionType.EFFECTS_KEY.name
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "keys", unique_keys(self.keys))
+        self.keys = unique_keys(self.keys)
 
     def check(self, action: Action, state_holder: "StateHolder") -> Decision:
         if not isinstance(action, TypedKeyAction):

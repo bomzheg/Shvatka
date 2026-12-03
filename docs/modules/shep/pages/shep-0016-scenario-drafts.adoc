@@ -176,7 +176,7 @@ the server cannot be reached.
 | 2 | UI: `ConstructorService` draft calls, `isProtectedUrl`, debounced
       autosave, banner, conflict dialog, guard change, localStorage
       fallback with retry and sync, draft chip in «Мои игры»; specs
-  | 🔍 in review in shvatka-ui PR #214
+  | ✅ done in shvatka-ui PR #214
 | 3 | Websocket channel for live editing, if wanted
   | ⏳ not started
 |===

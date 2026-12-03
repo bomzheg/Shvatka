@@ -94,6 +94,10 @@ came out of it*.
 | xref:shep-0016-scenario-drafts.adoc[SHEP-0016]
 | Scenario drafts on the server
 | Accepted, partially implemented
+
+| xref:shep-0017-level-names-per-game.adoc[SHEP-0017]
+| Level names are unique per game
+| Draft
 |===
 
 == Status vocabulary

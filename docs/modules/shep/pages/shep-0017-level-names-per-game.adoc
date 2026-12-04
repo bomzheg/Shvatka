@@ -5,7 +5,7 @@
 |===
 | SHEP | 0017
 | Title | Level names are unique per game
-| Status | `Partially implemented`
+| Status | `Implemented`
 | Created | 2026-12-03
 | Updated | 2026-12-04
 | Related | —
@@ -273,7 +273,7 @@ under the open draft.
 | 2 | Constructor: default level id `lvl_<n>` (cosmetic). | ✅ done in shvatka-ui PR #219
 | 3 | Rename a level from the web editor: read-only id with a rename modal,
       `+__changes__.level_rename+` in the draft and the save request,
-      `save_game_levels` matching by the mapping. Engine and ui. | ⏳ not started
+      `save_game_levels` matching by the mapping. Engine and ui. | ✅ done
 |===
 
 == Deviations from the plan
@@ -287,6 +287,12 @@ under the open draft.
   keeps a future caller from renaming through the back door.
 * `AdminGameScenarioEditor.link_to_game` is gone: the admin editor saves levels
   through the same `save_game_levels` as an author.
+* Phase 3: the zip upload takes `+__changes__+` too, like the other two save
+  paths, so all three share one parser (`split_changes`). The ui never puts it
+  in a YAML or zip, so in practice only the editor and the admin editor send it.
+* Phase 3: a rename to a name the scenario doesn't have is refused, not
+  ignored. The editor drops the rename of a removed level, so a stale entry
+  means the document and the changes disagree.
 
 == Open questions
 

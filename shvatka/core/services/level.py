@@ -18,17 +18,22 @@ async def save_game_levels(
     game: dto.Game,
     levels: Sequence[scn.LevelScenario],
     dao: GameLevelsWriter,
+    changes: scn.ScenarioChanges | None = None,
 ) -> list[dto.GamedLevel]:
     """Make `levels` the levels of `game`, matched to its current ones by name_id (SHEP-0017).
 
-    A level that keeps its name keeps its row; a level the scenario drops becomes free.
-    Free levels and other games' levels are never adopted, whatever their names.
+    A level that keeps its name, or is renamed in `changes`, keeps its row; a level the
+    scenario drops becomes free. Free levels and other games' levels are never adopted,
+    whatever their names.
     """
     current = {level.name_id: level for level in await dao.get_game_levels(game)}
+    matched = scn.match_saved_levels(
+        current, [level.id for level in levels], changes or scn.ScenarioChanges()
+    )
     await dao.unlink_all(game)
     saved_levels = []
-    for number, level in enumerate(levels):
-        if existing := current.get(level.id):
+    for number, (level, existing) in enumerate(zip(levels, matched, strict=True)):
+        if existing is not None:
             saved = await dao.update_gamed(existing, level, game, number)
         else:
             saved = await dao.create_gamed(author, level, game, number)

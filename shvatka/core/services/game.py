@@ -43,7 +43,7 @@ from shvatka.core.services.scenario.files import (
     sync_files_for_level,
     upsert_files,
 )
-from shvatka.core.services.scenario.game_ops import parse_uploaded_game
+from shvatka.core.services.scenario.game_ops import parse_uploaded_game, split_changes
 from shvatka.core.utils import exceptions
 from shvatka.core.utils.exceptions import AnotherGameIsActive, CantEditGame
 
@@ -56,7 +56,10 @@ async def upsert_game(
     file_gateway: FileGateway,
 ) -> dto.FullGame:
     check_allow_be_author(author)
-    game_scn = parse_uploaded_game(raw_scn, retort)
+    document, changes = split_changes(raw_scn.scn, retort)
+    game_scn = parse_uploaded_game(
+        scn.RawGameScenario(scn=document, files=raw_scn.files, stat=raw_scn.stat), retort
+    )
     if not await dao.is_name_available(name=game_scn.name):
         if not await dao.is_author_game_by_name(name=game_scn.name, author=author):
             raise CantEditGame(
@@ -67,7 +70,7 @@ async def upsert_game(
     guids = await upsert_files(author, raw_scn.files, game_scn.files, dao, file_gateway)
     check_all_files_saved(game=game_scn, guids=guids)
     game = await dao.upsert_game(author, game_scn)
-    levels = await save_game_levels(author, game, game_scn.levels, dao)
+    levels = await save_game_levels(author, game, game_scn.levels, dao, changes)
     await dao.bump_scenario_version(game.id)
     await dao.commit()
     return game.to_full_game(levels)
@@ -81,7 +84,8 @@ async def update_game_scenario(
     retort: Retort,
 ) -> dto.FullGame:
     check_allow_be_author(author)
-    game_scn = parse_uploaded_game(scn.RawGameScenario(scn=raw_scn, files={}), retort)
+    document, changes = split_changes(raw_scn, retort)
+    game_scn = parse_uploaded_game(scn.RawGameScenario(scn=document, files={}), retort)
     game = await dao.get_by_id(id_=id_, author=author)
     check_can_read(game, author)
     check_game_editable(game)
@@ -95,7 +99,7 @@ async def update_game_scenario(
             )
         await dao.rename_game(game, game_scn.name)
         game.name = game_scn.name
-    levels = await save_game_levels(author, game, game_scn.levels, dao)
+    levels = await save_game_levels(author, game, game_scn.levels, dao, changes)
     await dao.bump_scenario_version(game.id)
     # the draft became the scenario: it has nothing left to keep (SHEP-0016)
     await dao.delete_draft(game.id)

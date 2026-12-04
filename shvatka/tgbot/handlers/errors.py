@@ -9,7 +9,7 @@ from aiogram.filters import ExceptionTypeFilter
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.types.error_event import ErrorEvent
 from aiogram.utils.markdown import html_decoration as hd
-from aiogram_dialog.api.exceptions import UnknownIntent
+from aiogram_dialog.api.exceptions import UnknownIntent, UnknownState
 
 from shvatka.common.docs import DocsUrlFactory
 from shvatka.core.utils.exceptions import SHError
@@ -109,4 +109,7 @@ def setup(dp: Dispatcher, log_chat_id: int, docs: DocsUrlFactory):
     )
     dp.errors.register(clear_unknown_intent, ExceptionTypeFilter(UnknownIntent))
     dp.errors.register(ignore_message_not_modified, is_message_not_modified)
-    dp.errors.register(partial(handle, log_chat_id=log_chat_id))
+    # the dialogs router resets the stack: only its errors observer gets a dialog manager
+    dp.errors.register(
+        partial(handle, log_chat_id=log_chat_id), ~ExceptionTypeFilter(UnknownState)
+    )

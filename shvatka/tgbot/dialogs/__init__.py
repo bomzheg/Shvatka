@@ -2,7 +2,9 @@ import asyncio
 
 from aiogram import F, Router
 from aiogram.enums import ChatType
+from aiogram.filters import ExceptionTypeFilter
 from aiogram_dialog import Dialog, setup_dialogs
+from aiogram_dialog.api.exceptions import UnknownState
 from aiogram_dialog.api.protocols import BgManagerFactory, MessageManagerProtocol
 from aiogram_dialog.manager.message_manager import MessageManager
 from aiogram_dialog.tools import render_transitions
@@ -27,7 +29,7 @@ from shvatka.tgbot.dialogs import (
     time_hint,
     timers,
 )
-from shvatka.tgbot.dialogs.outdated import OutdatedDialogMiddleware
+from shvatka.tgbot.dialogs.outdated import OutdatedDialogMiddleware, restart_unknown_state
 from shvatka.tgbot.dialogs.preview import render_dialogs_preview
 from shvatka.tgbot.filters import GameStatusFilter
 
@@ -79,6 +81,7 @@ def setup_outdated_dialogs(dialogs_router: Router) -> None:
     middleware = OutdatedDialogMiddleware()
     dialogs_router.callback_query.middleware(middleware)
     dialogs_router.message.middleware(middleware)
+    dialogs_router.errors.register(restart_unknown_state, ExceptionTypeFilter(UnknownState))
 
 
 def setup_all_dialogs() -> Router:

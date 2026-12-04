@@ -529,5 +529,11 @@ class SlotAlreadyLinked(SeasonError):
     notify_user = "К этой дате уже привязана игра"
 
 
+class SlotTooFarFromGame(SeasonError):
+    """The date is not where the game is, so linking them would make the schedule lie."""
+
+    notify_user = "Эта дата слишком далеко от начала игры. Выбери дату рядом с ней"
+
+
 class GameAlreadyInSchedule(SeasonError):
     notify_user = "Эта игра уже стоит в расписании на другую дату"

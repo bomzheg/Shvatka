@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import BaseMiddleware
-from aiogram.types import CallbackQuery, Message, TelegramObject
+from aiogram.types import CallbackQuery, ErrorEvent, Message, TelegramObject
 from aiogram_dialog import DialogManager, StartMode
 from aiogram_dialog.manager.manager_middleware import MANAGER_KEY
 
@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 NOT_IN_TEAM = "Ты больше не состоишь в команде. Окно устарело, открой меню заново"
 NO_MORE_TEAMMATE = "Этот игрок больше не состоит в твоей команде. Окно устарело"
+UNKNOWN_STATE = "Это окно больше не существует. Открываю главное меню"
 
 
 class DialogOutdated(Exception):
@@ -70,3 +71,16 @@ class OutdatedDialogMiddleware(BaseMiddleware):
         if manager is None:
             return
         await manager.start(states.MainMenuSG.main, mode=StartMode.RESET_STACK)
+
+
+async def restart_unknown_state(
+    error: ErrorEvent, dialog_manager: DialogManager | None = None
+) -> None:
+    logger.warning("dialog stack holds an unknown state, resetting it", exc_info=error.exception)
+    if (c := error.update.callback_query) is not None:
+        await c.answer(UNKNOWN_STATE, show_alert=True)
+    elif (m := error.update.message) is not None:
+        await m.answer(UNKNOWN_STATE)
+    if dialog_manager is None:
+        return
+    await dialog_manager.start(states.MainMenuSG.main, mode=StartMode.RESET_STACK)

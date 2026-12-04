@@ -87,6 +87,7 @@ from shvatka.core.interfaces.dal.organizer import OrgAdder
 from shvatka.core.interfaces.dal.player import PlayerPromoter, TeamLeaver
 from shvatka.core.interfaces.scheduler import Scheduler
 from shvatka.core.interfaces.superusers import SuperusersResolver
+from shvatka.core.levels.interactors import CreateLevelInteractor, EditLevelInteractor
 from shvatka.core.notifications.adapters import (
     NotificationWriter,
     RequestNotifier,
@@ -336,6 +337,8 @@ class GameEditProvider(Provider):
         return MyGameInteractor(dao.game)
 
     create_game = provide(CreateGameInteractor)
+    create_level = provide(CreateLevelInteractor)
+    edit_level = provide(EditLevelInteractor)
 
     @provide
     def game_name_editor(self, dao: HolderDao) -> GameNameEditor:

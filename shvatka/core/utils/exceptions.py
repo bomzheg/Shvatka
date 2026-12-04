@@ -297,6 +297,10 @@ class LevelError(SHError):
         self.level_id = level_id
 
 
+class LevelNameTaken(LevelError):
+    notify_user = "Уровень с таким id уже есть"
+
+
 class LevelNotLinked(LevelError):
     notify_user = "Уровень не привязан к игре"
     doc_page = DocPage.GAME_LEVELS

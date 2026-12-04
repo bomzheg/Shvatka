@@ -14,9 +14,7 @@ from shvatka.core.services.game import (
     start_waivers,
     upsert_game,
 )
-from shvatka.core.services.level import upsert_level
 from shvatka.core.services.organizers import get_orgs
-from shvatka.core.utils.exceptions import CantEditGame
 from shvatka.infrastructure.db.dao.complex.game import GameUpserterImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
 from tests.fixtures.identity import MockIdentityProvider
@@ -135,13 +133,6 @@ async def test_game_get_preview(
     assert game_expected.name == game_actual.name
     assert game_expected.status == game_actual.status
     assert game_expected.author == game_actual.author
-
-
-@pytest.mark.asyncio
-async def test_cant_change_finished(finished_game: dto.FullGame, dao: HolderDao):
-    level = finished_game.levels[0]
-    with pytest.raises(CantEditGame):
-        await upsert_level(finished_game.author, level.scenario, GameUpserterImpl(dao))
 
 
 @pytest.mark.asyncio

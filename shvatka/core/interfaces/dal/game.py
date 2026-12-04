@@ -5,7 +5,7 @@ from shvatka.core.interfaces.dal.base import Committer
 from shvatka.core.interfaces.dal.file_info import FileInfoGetter, FileUpserter
 from shvatka.core.interfaces.dal.file_link import FileIdsByGuidsGetter, LevelFilesSyncDao
 from shvatka.core.interfaces.dal.game_draft import ScenarioVersionBumper
-from shvatka.core.interfaces.dal.level import LevelUpserter
+from shvatka.core.interfaces.dal.level import GameLevelsGetter, GameLevelsWriter
 from shvatka.core.models import dto
 from shvatka.core.models.dto import hints, scn
 
@@ -30,7 +30,7 @@ class GameStatusCompleter(Protocol):
         raise NotImplementedError
 
 
-class GameUpserter(LevelUpserter, GameNameChecker, Protocol):
+class GameUpserter(GameLevelsWriter, GameNameChecker, Protocol):
     async def upsert_game(self, author: dto.Player, scenario: scn.GameScenario) -> dto.Game:
         raise NotImplementedError
 
@@ -47,7 +47,14 @@ class GameUpserter(LevelUpserter, GameNameChecker, Protocol):
         raise NotImplementedError
 
 
-class GameCreator(Committer, GameNameChecker, LevelFilesSyncDao, ScenarioVersionBumper, Protocol):
+class GameCreator(
+    Committer,
+    GameNameChecker,
+    LevelFilesSyncDao,
+    ScenarioVersionBumper,
+    GameLevelsGetter,
+    Protocol,
+):
     async def create_game(self, author: dto.Player, name: str) -> dto.Game:
         raise NotImplementedError
 

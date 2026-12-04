@@ -1,3 +1,4 @@
+import typing
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -24,6 +25,7 @@ from shvatka.core.interfaces.dal.game import (
 )
 from shvatka.core.interfaces.dal.level import LevelCorrectUnlinker, LevelDeleter
 from shvatka.core.interfaces.identity import IdentityProvider
+from shvatka.core.levels.adapters import FreeLevelCreator, LevelScenarioEditor
 from shvatka.core.models import dto
 from shvatka.core.models.dto import hints, scn
 from shvatka.core.models.enums import GameStatus
@@ -61,17 +63,19 @@ class GameUpserterImpl(FileLinkMixin, GameUpserter):
     async def upsert_game(self, author: dto.Player, scenario: scn.GameScenario) -> dto.Game:
         return await self.dao.game.upsert_game(author, scenario)
 
-    async def upsert_gamed(
+    async def create_gamed(
         self, author: dto.Player, scenario: scn.LevelScenario, game: dto.Game, no_in_game: int
     ) -> dto.GamedLevel:
-        return await self.dao.level.upsert_gamed(author, scenario, game, no_in_game)
+        level = await self.dao.level.create(author, scenario, game, no_in_game)
+        return typing.cast(dto.GamedLevel, level)
 
-    async def upsert(
-        self,
-        author: dto.Player,
-        scenario: scn.LevelScenario,
-    ) -> dto.Level:
-        return await self.dao.level.upsert(author, scenario)
+    async def update_gamed(
+        self, level: dto.Level, scenario: scn.LevelScenario, game: dto.Game, no_in_game: int
+    ) -> dto.GamedLevel:
+        return await self.dao.level.update_gamed(level, scenario, game, no_in_game)
+
+    async def get_game_levels(self, game: dto.Game) -> list[dto.Level]:
+        return await self.dao.level.get_game_levels(game)
 
     async def unlink_all(self, game: dto.Game) -> None:
         return await self.dao.level.unlink_all(game)
@@ -126,9 +130,6 @@ class AdminGameScenarioEditorImpl(GameScenarioEditorImpl):
 
     async def transfer_levels(self, game: dto.Game, new_author: dto.Player) -> None:
         await self.dao.level.transfer_game_levels(game, new_author)
-
-    async def link_to_game(self, level: dto.Level, game: dto.Game) -> dto.GamedLevel:
-        return await self.dao.level.link_to_game(level, game)
 
     async def get_player_by_id(self, id_: int) -> dto.Player:
         return await self.dao.player.get_by_id(id_)
@@ -197,6 +198,9 @@ class GameCreatorImpl(FileLinkMixin, GameCreator):
 
     async def link_to_game(self, level: dto.Level, game: dto.Game) -> dto.GamedLevel:
         return await self.dao.level.link_to_game(level, game)
+
+    async def get_game_levels(self, game: dto.Game) -> list[dto.Level]:
+        return await self.dao.level.get_game_levels(game)
 
     async def commit(self) -> None:
         return await self.dao.commit()
@@ -543,3 +547,35 @@ class GamePlayDaoImpl(GamePlayDao):
             team=await identity.get_required_team(),
             game_id=(await self.current_game.get_required_game()).id,
         )
+
+
+@dataclass
+class FreeLevelCreatorImpl(FileLinkMixin, FreeLevelCreator):
+    async def is_free_name_id_exist(self, author: dto.Player, name_id: str) -> bool:
+        return await self.dao.level.is_free_name_id_exist(author, name_id)
+
+    async def create_free_level(
+        self, author: dto.Player, scenario: scn.LevelScenario
+    ) -> dto.Level:
+        return await self.dao.level.create(author, scenario)
+
+    async def commit(self) -> None:
+        await self.dao.commit()
+
+
+@dataclass
+class LevelScenarioEditorImpl(FileLinkMixin, LevelScenarioEditor):
+    async def get_by_id(self, id_: int) -> dto.Level:
+        return await self.dao.level.get_by_id(id_)
+
+    async def get_game_by_id(self, game_id: int) -> dto.Game:
+        return await self.dao.game.get_by_id(game_id)
+
+    async def update_scenario(self, level: dto.Level, scenario: scn.LevelScenario) -> dto.Level:
+        return await self.dao.level.update_scenario(level, scenario)
+
+    async def bump_scenario_version(self, game_id: int) -> None:
+        await self.dao.game.bump_scenario_version(game_id)
+
+    async def commit(self) -> None:
+        await self.dao.commit()

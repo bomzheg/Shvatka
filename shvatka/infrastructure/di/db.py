@@ -20,6 +20,7 @@ from shvatka.core.interfaces.dal.organizer import OrgAdder, OrgByPlayerGetter
 from shvatka.core.interfaces.dal.player import PlayerPromoter, PlayerTeamChecker, TeamLeaver
 from shvatka.core.interfaces.dal.team import TeamCreator
 from shvatka.core.interfaces.dal.waiver import GameWaiversGetter, WaiverApprover, WaiverGetter
+from shvatka.core.levels.adapters import FreeLevelCreator, LevelScenarioEditor
 from shvatka.core.notifications.adapters import (
     NotificationMarker,
     NotificationReader,
@@ -35,12 +36,14 @@ from shvatka.infrastructure.db.dao import (
     WaiverDao,
 )
 from shvatka.infrastructure.db.dao.complex.game import (
+    FreeLevelCreatorImpl,
     GameCreatorImpl,
     GameDraftEditorImpl,
     GamePackagerImpl,
     GameUpserterImpl,
     LevelCorrectUnlinkerImpl,
     LevelDeleterImpl,
+    LevelScenarioEditorImpl,
     MyGamesReaderImpl,
 )
 from shvatka.infrastructure.db.dao.complex.game_play import (
@@ -211,6 +214,8 @@ class ComplexDaoProvider(Provider):
 
     level_deleter = provide(LevelDeleterImpl, provides=LevelDeleter)
     level_unlinker = provide(LevelCorrectUnlinkerImpl, provides=LevelCorrectUnlinker)
+    free_level_creator = provide(FreeLevelCreatorImpl, provides=FreeLevelCreator)
+    level_scenario_editor = provide(LevelScenarioEditorImpl, provides=LevelScenarioEditor)
     game_draft_editor = provide(GameDraftEditorImpl, provides=GameDraftEditor)
     my_games_reader = provide(MyGamesReaderImpl, provides=MyGamesReader)
     waiver_approver = provide(WaiverApproverImpl, provides=WaiverApprover)

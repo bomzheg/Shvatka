@@ -21,14 +21,14 @@ from shvatka.core.models.enums import GameStatus
 from shvatka.core.models.enums.game_status import ACTIVE_STATUSES, ADMIN_MANAGEABLE_STATUSES
 from shvatka.core.rules.game import check_admin_can_manage_game, check_can_purge_game_runtime
 from shvatka.core.services.game import check_no_other_game_active, complete_game
-from shvatka.core.services.scenario.files import save_file, sync_files_for_level
+from shvatka.core.services.level import save_game_levels
+from shvatka.core.services.scenario.files import save_file
 from shvatka.core.services.scenario.game_ops import parse_uploaded_game
 from shvatka.core.utils.datetime_utils import tz_utc
 from shvatka.core.utils.exceptions import (
     CantEditGame,
     GameNotFound,
     GameStatusError,
-    SHDataBreach,
     TeamCurrentLevelNotFound,
     TeamError,
 )
@@ -81,23 +81,9 @@ class AdminUpdateGameScenarioInteractor:
                 )
             await self.dao.rename_game(game, game_scn.name)
             game.name = game_scn.name
-        # detach all current levels, then re-attach exactly the ones the new scenario
-        # keeps (matched by author + name_id, so the same rows are reused). upsert
-        # without a game and link_to_game do not run the editability guard, so a
-        # completed game can be edited without faking its status.
-        await self.dao.unlink_all(game)
-        levels = []
-        for level in game_scn.levels:
-            saved = await self.dao.upsert(author, level)
-            if saved.game_id is not None:
-                # the level is attached to another game — never steal it
-                raise SHDataBreach(
-                    player=admin,
-                    notify_user=f"уровень {saved.name_id} привязан к другой игре",
-                )
-            linked = await self.dao.link_to_game(saved, game)
-            await sync_files_for_level(linked, self.dao)
-            levels.append(linked)
+        # the same as an author's save, matched by (game, name_id). The dao does not run
+        # the editability guard, so a completed game can be edited without faking its status.
+        levels = await save_game_levels(author, game, game_scn.levels, self.dao)
         await self.dao.bump_scenario_version(game.id)
         await self.dao.commit()
         logger.warning("admin %s edited scenario of game %s", admin.id, game.id)

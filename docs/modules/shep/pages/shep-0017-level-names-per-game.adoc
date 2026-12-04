@@ -164,8 +164,7 @@ game.
 No change is required. The constructor already checks level ids only within the
 game being edited, and the server rejects duplicates in a scenario. The
 generated default id `lvl_<game id>_<n>` was a workaround for per-author
-uniqueness. It can become plain `lvl_<n>`, but that is cosmetic and left for
-later.
+uniqueness. It becomes plain `lvl_<n>` (phase 2).
 
 Phases 1 and 2 need nothing else from the ui. Renaming a level is a separate
 problem with its own design, phase 3 below.
@@ -271,7 +270,7 @@ under the open draft.
 | 1 | Constraint migration, DAO lookups by game / id, scenario save by game,
       duplicate-id check in `GameScenario`, link check, bot create/edit split,
       routing by game. Tests. | ✅ done
-| 2 | Constructor: default level id `lvl_<n>` (cosmetic). | ⏳ not started
+| 2 | Constructor: default level id `lvl_<n>` (cosmetic). | ✅ done in shvatka-ui PR #219
 | 3 | Rename a level from the web editor: read-only id with a rename modal,
       `+__changes__.level_rename+` in the draft and the save request,
       `save_game_levels` matching by the mapping. Engine and ui. | ⏳ not started

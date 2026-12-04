@@ -7,7 +7,7 @@
 | Title | Level names are unique per game
 | Status | `Partially implemented`
 | Created | 2026-12-03
-| Updated | 2026-12-03
+| Updated | 2026-12-04
 | Related | —
 |===
 
@@ -167,6 +167,89 @@ generated default id `lvl_<game id>_<n>` was a workaround for per-author
 uniqueness. It can become plain `lvl_<n>`, but that is cosmetic and left for
 later.
 
+Phases 1 and 2 need nothing else from the ui. Renaming a level is a separate
+problem with its own design, phase 3 below.
+
+=== Renaming a level in the web editor (phase 3)
+
+The scenario document identifies levels by name only. If an author renames
+`final` to `finale` and saves, the server sees `final` dropped and `finale`
+new: the old row becomes a free level and a fresh row replaces it, losing its
+id, files and history. A rename can't be told apart from "drop one, add
+another" from the names alone, so the editor says it explicitly.
+
+==== UX
+
+* The level id is read-only in the editor, with a ✏️ button next to it.
+* The button opens a modal, «Переименовать уровень», with one field and the
+  same live checks as today: allowed characters, and not taken in this game.
+* A checkbox «Обновить переходы на этот уровень», on by default. When on, the
+  editor rewrites every `next_level` that pointed to the old name. When off,
+  those routes keep the old name; the editor's validation shows them as broken,
+  and the scenario can't be saved until they are fixed.
+* The rename is applied by the «Переименовать» button only. Esc, a click
+  outside and «Отмена» discard it: closing a dialog never changes data.
+* The modal changes only the form. Nothing is sent by the modal itself.
+
+==== `+__changes__+`: the rename travels with the draft
+
+The editor records the rename in the scenario JSON under a top-level key:
+
+[source,json]
+----
+{
+  "name": "...",
+  "levels": [...],
+  "__changes__": {
+    "level_rename": [{"old": "final", "new": "finale"}]
+  }
+}
+----
+
+* `old` is the level's name in the *saved* game, and `new` is its name in this
+  document. The list is a mapping applied all at once, not a log applied in
+  order. The editor keeps it normalised: one entry per saved level, a chain
+  (`a→b`, then `b→c`) composed into `a→c`, and an entry dropped when a level is
+  renamed back to its saved name. So a swap (`a→b`, `b→a`) needs no temporary
+  name.
+* A level that was never saved has no row, so its rename isn't recorded: it is
+  simply a new name.
+* The draft carries `+__changes__+` as part of its payload. The payload is
+  unvalidated (SHEP-0016), so the server stores it without knowing the key. The
+  autosave's `version` lock covers renames like any other edit: a 409 shows the
+  conflict banner and the rename isn't lost or applied twice.
+* «Сохранить сценарий» sends the same JSON. The server takes
+  `+__changes__+` off before loading the scenario.
+* The YAML export and the file download never carry `+__changes__+`. A
+  scenario moved to another game has no rows to keep, so there is nothing to
+  rename. An imported YAML replaces the form, and with it the pending renames.
+
+==== Saving with renames
+
+`save_game_levels` takes the rename mapping next to the levels:
+
+. Check the mapping: every `old` is a level of this game, and no two entries
+  share an `old` or a `new`. Otherwise refuse with a `GameError`.
+. Key the game's current levels by name, as today.
+. For each level of the scenario, look up its row by `old` when the mapping
+  renames it to this level's name, and by its own name otherwise. Update the
+  row found, `name_id` included, or insert a new one.
+
+`unlink_all` runs before the updates, so a swap never meets the unique
+constraint: no row is linked to the game while the names are rewritten. The
+admin scenario editor takes `+__changes__+` the same way.
+
+Renaming happens only on save. Until then the bot, the game list and the saved
+scenario show the old name, as they do for every other unsaved edit. The saved
+levels never hold a route to a name the game doesn't have.
+
+Alternative considered: a separate rename request that renames the row at once,
+with the draft sent alongside it. It was rejected because it changes saved
+levels outside «Сохранить сценарий» (SHEP-0016 keeps that the only way), it can
+leave saved routes pointing to a name that no longer exists in a game that is
+still editable and may start, and every rename would bump `scenario_version`
+under the open draft.
+
 == Consequences
 
 * Authors can reuse `start`, `final`, etc. across games.
@@ -189,6 +272,9 @@ later.
       duplicate-id check in `GameScenario`, link check, bot create/edit split,
       routing by game. Tests. | ✅ done
 | 2 | Constructor: default level id `lvl_<n>` (cosmetic). | ⏳ not started
+| 3 | Rename a level from the web editor: read-only id with a rename modal,
+      `+__changes__.level_rename+` in the draft and the save request,
+      `save_game_levels` matching by the mapping. Engine and ui. | ⏳ not started
 |===
 
 == Deviations from the plan

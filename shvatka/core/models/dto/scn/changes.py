@@ -14,11 +14,7 @@ class LevelRename:
 
 @dataclass(frozen=True, slots=True)
 class ScenarioChanges:
-    """What the scenario document alone can't say about its levels (SHEP-0017 phase 3).
-
-    `level_rename` is one mapping applied all at once, not a log: `old` is a level's name
-    in the saved game, `new` its name in the document.
-    """
+    # one mapping applied all at once, not a log: `old` is the saved name, `new` the name now
 
     level_rename: list[LevelRename] = field(default_factory=list)
 
@@ -37,11 +33,7 @@ def match_saved_levels[T](
     level_ids: Sequence[str],
     changes: ScenarioChanges,
 ) -> list[T | None]:
-    """The saved level each scenario level continues, or None when it is a new one.
-
-    A renamed level continues the row of its `old` name. A name that is renamed away is
-    no longer there to be matched by itself, so a new level that takes it gets a new row.
-    """
+    """None means a new row. A new level taking a name that was renamed away gets one too."""
     renamed_from = {rename.new: rename.old for rename in changes.level_rename}
     for rename in changes.level_rename:
         if rename.old not in saved:

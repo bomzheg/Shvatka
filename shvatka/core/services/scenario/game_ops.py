@@ -16,7 +16,6 @@ def serialize(game: scn.FullGameScenario, retort: Retort) -> dict:
 
 
 def split_changes(raw_scn: dict, retort: Retort) -> tuple[dict, scn.ScenarioChanges]:
-    """Take `__changes__` off a scenario document (SHEP-0017 phase 3)."""
     document = {key: value for key, value in raw_scn.items() if key != scn.CHANGES_KEY}
     raw_changes = raw_scn.get(scn.CHANGES_KEY)
     if not raw_changes:

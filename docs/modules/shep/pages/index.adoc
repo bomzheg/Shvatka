@@ -97,7 +97,7 @@ came out of it*.
 
 | xref:shep-0017-level-names-per-game.adoc[SHEP-0017]
 | Level names are unique per game
-| Accepted, partially implemented
+| Implemented
 |===
 
 == Status vocabulary

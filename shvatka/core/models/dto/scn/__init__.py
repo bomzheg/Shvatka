@@ -1,3 +1,4 @@
+from .changes import CHANGES_KEY, LevelRename, ScenarioChanges, match_saved_levels
 from .game import (
     FullGameScenario,
     GameScenario,

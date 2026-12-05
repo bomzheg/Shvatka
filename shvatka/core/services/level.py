@@ -28,7 +28,9 @@ async def save_game_levels(
     """
     current = {level.name_id: level for level in await dao.get_game_levels(game)}
     matched = scn.match_saved_levels(
-        current, [level.id for level in levels], changes or scn.ScenarioChanges()
+        saved_levels=current,
+        new_level_ids=[level.id for level in levels],
+        changes=changes or scn.ScenarioChanges(),
     )
     await dao.unlink_all(game)
     saved_levels = []

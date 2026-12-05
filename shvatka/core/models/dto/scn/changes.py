@@ -29,30 +29,31 @@ class ScenarioChanges:
 
 
 def match_saved_levels[T](
-    saved: Mapping[str, T],
-    level_ids: Sequence[str],
+    *,
+    saved_levels: Mapping[str, T],
+    new_level_ids: Sequence[str],
     changes: ScenarioChanges,
 ) -> list[T | None]:
     """None means a new row. A new level taking a name that was renamed away gets one too."""
     renamed_from = {rename.new: rename.old for rename in changes.level_rename}
     for rename in changes.level_rename:
-        if rename.old not in saved:
+        if rename.old not in saved_levels:
             raise exceptions.GameError(
                 text=f"can't rename level {rename.old}: there is no such level in the game",
                 notify_user=f"В игре нет уровня {rename.old}, чтобы его переименовать",
             )
-        if rename.new not in level_ids:
+        if rename.new not in new_level_ids:
             raise exceptions.GameError(
                 text=f"level {rename.old} is renamed to {rename.new}, but there is no such level",
                 notify_user=f"Уровень {rename.old} переименован в {rename.new}, но такого нет",
             )
     renamed_away = set(renamed_from.values())
     matched: list[T | None] = []
-    for level_id in level_ids:
+    for level_id in new_level_ids:
         if (old := renamed_from.get(level_id)) is not None:
-            matched.append(saved[old])
+            matched.append(saved_levels[old])
         elif level_id in renamed_away:
             matched.append(None)
         else:
-            matched.append(saved.get(level_id))
+            matched.append(saved_levels.get(level_id))
     return matched

@@ -14,35 +14,47 @@ SAVED = {"start": 1, "middle": 2, "final": 3}
 
 
 def test_no_changes_matches_by_name():
-    matched = scn.match_saved_levels(SAVED, ["start", "final", "extra"], changes())
+    matched = scn.match_saved_levels(
+        saved_levels=SAVED, new_level_ids=["start", "final", "extra"], changes=changes()
+    )
     assert matched == [1, 3, None]
 
 
 def test_rename_keeps_the_row():
-    matched = scn.match_saved_levels(SAVED, ["start", "finale"], changes(("final", "finale")))
+    matched = scn.match_saved_levels(
+        saved_levels=SAVED, new_level_ids=["start", "finale"], changes=changes(("final", "finale"))
+    )
     assert matched == [1, 3]
 
 
 def test_swap_needs_no_temporary_name():
     matched = scn.match_saved_levels(
-        SAVED, ["final", "start"], changes(("start", "final"), ("final", "start"))
+        saved_levels=SAVED,
+        new_level_ids=["final", "start"],
+        changes=changes(("start", "final"), ("final", "start")),
     )
     assert matched == [1, 3]
 
 
 def test_name_renamed_away_gets_a_new_row():
-    matched = scn.match_saved_levels(SAVED, ["finale", "final"], changes(("final", "finale")))
+    matched = scn.match_saved_levels(
+        saved_levels=SAVED, new_level_ids=["finale", "final"], changes=changes(("final", "finale"))
+    )
     assert matched == [3, None]
 
 
 def test_rename_of_unknown_level_refused():
     with pytest.raises(exceptions.GameError):
-        scn.match_saved_levels(SAVED, ["x"], changes(("missing", "x")))
+        scn.match_saved_levels(
+            saved_levels=SAVED, new_level_ids=["x"], changes=changes(("missing", "x"))
+        )
 
 
 def test_rename_to_level_not_in_scenario_refused():
     with pytest.raises(exceptions.GameError):
-        scn.match_saved_levels(SAVED, ["start"], changes(("final", "finale")))
+        scn.match_saved_levels(
+            saved_levels=SAVED, new_level_ids=["start"], changes=changes(("final", "finale"))
+        )
 
 
 @pytest.mark.parametrize(

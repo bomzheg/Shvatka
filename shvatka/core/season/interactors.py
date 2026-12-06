@@ -17,6 +17,7 @@ from shvatka.core.season.rules import (
     check_can_edit_schedule,
     check_can_take_slot,
     collapse_changes,
+    date_can_hold_game,
     default_slot_dates,
     find_slots_near,
 )
@@ -402,6 +403,17 @@ class LinkGameToSlotInteractor:
                 player=actor, text=f"slot {slot_id} already holds game {slot.game.id}"
             )
         check_can_edit_schedule(actor)
+        if game.start_at is not None and not date_can_hold_game(
+            slot.slot_date, game.start_at.astimezone(tz_game).date()
+        ):
+            # refuse rather than link and leave the date and the game on different
+            # days, or in different years; picking a date near the game is the
+            # caller's to do
+            raise exceptions.SlotTooFarFromGame(
+                player=actor,
+                game=game,
+                text=f"slot {slot_id} on {slot.slot_date} is too far from game {game_id}",
+            )
         if slot.is_free:
             # the date follows the game, so it belongs to whoever wrote it
             await self.dao.take_slot(
@@ -486,6 +498,47 @@ class UnlinkGameFromSlotInteractor:
         await self.dao.commit()
         await self.changes.announce_update(year)
         return await self.dao.get_slot(slot_id)
+
+
+@dataclass
+class UnlinkGameInteractor:
+    """Unlink a game from whatever date holds it — the game is the address.
+
+    The game window speaks in games, the schedule in dates: the caller has a
+    `game_id` and no idea which season or slot to name. Finding the date here
+    keeps that translation out of the bot layer.
+    """
+
+    dao: SeasonScheduleDao
+    changes: ScheduleChangeLog
+
+    async def __call__(self, game_id: int, identity: IdentityProvider) -> season_dto.Slot | None:
+        actor = await identity.get_required_player()
+        slot = await self.dao.get_slot_by_game(game_id)
+        if slot is None:
+            return None
+        season = await self.dao.get_season_by_id(slot.season_id)
+        if season is None:
+            return None
+        check_can_edit_schedule(actor)
+        if slot.game is None:
+            return slot
+        unlinked = slot.game
+        await self.dao.unlink_game(slot.id)
+        await self.changes.record(
+            season,
+            season_dto.ChangeType.slot_game_unlinked,
+            slot_id=slot.id,
+            actor=actor,
+            payload={
+                "date": slot.slot_date.isoformat(),
+                "game": unlinked.name,
+                "game_id": unlinked.id,
+            },
+        )
+        await self.dao.commit()
+        await self.changes.announce_update(season.year)
+        return await self.dao.get_slot(slot.id)
 
 
 @dataclass

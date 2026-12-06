@@ -15,6 +15,7 @@ from typing import Any
 from shvatka.core.models import dto
 from shvatka.core.season import dto as season_dto
 from shvatka.core.season.adapters import SeasonScheduleDao
+from shvatka.core.season.rules import date_can_hold_game
 from shvatka.core.utils.datetime_utils import tz_game
 from shvatka.core.views.season import SeasonAnnouncer
 
@@ -59,28 +60,36 @@ class ScheduleChangeLog:
 
 @dataclass
 class LinkedSlotSync:
-    """A re-planned game drags its date along. Cancelling a start unlinks nothing.
+    """A re-planned game drags its date along — but only a short distance.
 
     `PlanGameStartInteractor` applies this after a successful re-plan. It is a
     service rather than an interactor precisely so that interactor can depend
     on it: the schedule follows the game, never the other way round.
+
+    While `date_can_hold_game` allows it the date follows the game: a small
+    correction of the start is the same evening replanned. Otherwise the game
+    leaves the date instead — the same rule that refuses to link them.
     """
 
     dao: SeasonScheduleDao
     changes: ScheduleChangeLog
 
-    async def __call__(self, game: dto.Game, actor: dto.Player) -> None:
-        if game.start_at is None:
-            return
+    async def __call__(self, game: dto.Game, actor: dto.Player) -> season_dto.ScheduleStanding:
+        """Where the game stands in the plan — what «вне расписания» reads."""
         slot = await self.dao.get_slot_by_game(game.id)
         if slot is None:
-            return
+            return season_dto.ScheduleStanding.out_of_schedule
+        if game.start_at is None:
+            return season_dto.ScheduleStanding.in_schedule
         started = game.start_at.astimezone(tz_game).date()
         if started == slot.slot_date:
-            return
+            return season_dto.ScheduleStanding.in_schedule
         season = await self.dao.get_season_by_id(slot.season_id)
         if season is None:
-            return
+            return season_dto.ScheduleStanding.in_schedule
+        if not date_can_hold_game(slot.slot_date, started):
+            await self._unlink(slot, season, game, actor=actor)
+            return season_dto.ScheduleStanding.out_of_schedule
         previous = slot.slot_date
         await self.dao.move_slot(slot.id, started)
         await self.changes.record(
@@ -93,6 +102,31 @@ class LinkedSlotSync:
                 "to": started.isoformat(),
                 "date": started.isoformat(),
                 "reason": "game_rescheduled",
+            },
+        )
+        await self.dao.commit()
+        await self.changes.announce_update(season.year)
+        return season_dto.ScheduleStanding.in_schedule
+
+    async def _unlink(
+        self,
+        slot: season_dto.Slot,
+        season: season_dto.Season,
+        game: dto.Game,
+        *,
+        actor: dto.Player,
+    ) -> None:
+        await self.dao.unlink_game(slot.id)
+        await self.changes.record(
+            season,
+            season_dto.ChangeType.slot_game_unlinked,
+            slot_id=slot.id,
+            actor=actor,
+            payload={
+                "date": slot.slot_date.isoformat(),
+                "game": game.name,
+                "game_id": game.id,
+                "reason": "game_rescheduled_far",
             },
         )
         await self.dao.commit()

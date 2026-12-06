@@ -72,6 +72,7 @@ def sh_exception_handler(
         | exceptions.SeasonAlreadyExists
         | exceptions.SlotAlreadyLinked
         | exceptions.SlotIsBusy
+        | exceptions.SlotTooFarFromGame
         | exceptions.GameAlreadyInSchedule,
     ):
         # a conflict the caller can resolve by asking and repeating the request

@@ -6,7 +6,7 @@ from shvatka.core.models import dto
 from shvatka.core.services.team import change_captain, check_can_change_captain
 from shvatka.core.utils.defaults_constants import CAPTAIN_ROLE, DEFAULT_ROLE
 from shvatka.core.utils.exceptions import PermissionsError, PlayerNotInTeam, TeamError
-from shvatka.core.views.team import CaptainChanged, TeamEvent
+from shvatka.core.views.team import CaptainChanged
 
 JOINED_AT = datetime(2025, 4, 12, 16, 0, tzinfo=UTC)
 
@@ -70,14 +70,6 @@ class FakeCaptainSetterDao:
         self.commits += 1
 
 
-class FakeNotifier:
-    def __init__(self) -> None:
-        self.events: list[TeamEvent] = []
-
-    async def notify(self, event: TeamEvent) -> None:
-        self.events.append(event)
-
-
 @pytest.mark.asyncio
 async def test_change_captain_swaps_roles() -> None:
     harry, ron = _player(1, "harry"), _player(2, "ron")
@@ -86,15 +78,14 @@ async def test_change_captain_swaps_roles() -> None:
         team,
         [_team_player(harry, team, CAPTAIN_ROLE), _team_player(ron, team, DEFAULT_ROLE)],
     )
-    notifier = FakeNotifier()
 
-    updated = await change_captain(team, harry, ron.id, dao, notifier)
+    event = await change_captain(team, harry, ron.id, dao)
 
     assert dao.new_captain == ron
-    assert updated.captain == ron
+    assert event.team.captain == ron
     assert dao.roles == [(ron.id, CAPTAIN_ROLE), (harry.id, DEFAULT_ROLE)]
-    assert dao.commits == 1
-    (event,) = notifier.events
+    # the caller's interactor commits, then notifies with the returned event
+    assert dao.commits == 0
     assert isinstance(event, CaptainChanged)
     assert event.new_captain == ron
     assert event.old_captain == harry
@@ -110,7 +101,7 @@ async def test_change_captain_keeps_a_custom_role_of_the_old_captain() -> None:
         [_team_player(harry, team, "водитель"), _team_player(ron, team, DEFAULT_ROLE)],
     )
 
-    await change_captain(team, harry, ron.id, dao, FakeNotifier())
+    await change_captain(team, harry, ron.id, dao)
 
     assert dao.roles == [(ron.id, CAPTAIN_ROLE)]
 
@@ -120,12 +111,11 @@ async def test_change_captain_when_the_old_one_already_left() -> None:
     harry, ron = _player(1, "harry"), _player(2, "ron")
     team = _team(harry)
     dao = FakeCaptainSetterDao(team, [_team_player(ron, team, DEFAULT_ROLE)])
-    notifier = FakeNotifier()
 
-    await change_captain(team, harry, ron.id, dao, notifier)
+    event = await change_captain(team, harry, ron.id, dao)
 
     assert dao.roles == [(ron.id, CAPTAIN_ROLE)]
-    assert notifier.events[0].old_captain == harry  # type: ignore[attr-defined]
+    assert event.old_captain == harry
 
 
 @pytest.mark.asyncio
@@ -133,14 +123,11 @@ async def test_change_captain_to_a_player_outside_the_team() -> None:
     harry, draco = _player(1, "harry"), _player(3, "draco")
     team = _team(harry)
     dao = FakeCaptainSetterDao(team, [_team_player(harry, team, CAPTAIN_ROLE)])
-    notifier = FakeNotifier()
 
     with pytest.raises(PlayerNotInTeam):
-        await change_captain(team, harry, draco.id, dao, notifier)
+        await change_captain(team, harry, draco.id, dao)
 
     assert dao.new_captain is None
-    assert dao.commits == 0
-    assert notifier.events == []
 
 
 @pytest.mark.asyncio
@@ -150,9 +137,9 @@ async def test_change_captain_to_the_current_captain() -> None:
     dao = FakeCaptainSetterDao(team, [_team_player(harry, team, CAPTAIN_ROLE)])
 
     with pytest.raises(TeamError):
-        await change_captain(team, harry, harry.id, dao, FakeNotifier())
+        await change_captain(team, harry, harry.id, dao)
 
-    assert dao.commits == 0
+    assert dao.new_captain is None
 
 
 def test_only_the_captain_may_hand_the_team_over() -> None:

@@ -107,7 +107,7 @@ gets an interactor, the commit moves with it.
 | Teams and players: `services/team.py` (`change_captain`, `merge_teams`),
   `players/player.py` (`join_team`, `leave`, `superuser_force_*`,
   `merge_players`, `promote`, `set_player_username`).
-| ⏳ not started
+| ✅ done
 
 | 3
 | Waivers (`replace_team_waivers`) and infrastructure writes reached from
@@ -118,7 +118,16 @@ gets an interactor, the commit moves with it.
 
 == Deviations from the plan
 
-None yet.
+* Phase 2: a service that used to commit and *then* notify cannot notify
+  any more — the notification must follow the commit. Such services now
+  return what they would have sent: `join_team` / `leave` and their
+  `superuser_force_*` twins return the `TeamEvent`, `change_captain` returns
+  `CaptainChanged` (its `team` is the updated team), `merge_teams` /
+  `merge_players` return the `GameLogEvent`. The caller commits, then hands
+  the value to its `TeamNotifier` / `GameLogWriter`.
+* `PlayerRestoredInTeam` no longer escapes `join_team`: it was raised after a
+  commit and a notification, which a non-committing service cannot do.
+  `PlayerJoinedTeam.restored` carries the same fact.
 
 == Open questions
 

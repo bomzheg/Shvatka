@@ -220,18 +220,12 @@ async def cmd_add_in_team(
         )
         return
     try:
-        await join_team(target, team, player, dao.team_player, role=role, notifier=team_notifier)
+        joined = await join_team(target, team, player, dao.team_player, role=role)
     except exceptions.PlayerAlreadyInTeam as e:
         await player_already_in_team(
             e=e,
             bot=bot,
             chat_id=team.get_chat_id(),  # type: ignore[arg-type]
-        )
-        return
-    except exceptions.PlayerRestoredInTeam:
-        await bot.send_message(
-            chat_id=team.get_chat_id(),  # type: ignore[arg-type]
-            text="Игрок возвращён в команду, я сделаю вид что и не покидал",
         )
         return
     except exceptions.PermissionsError:
@@ -240,6 +234,13 @@ async def cmd_add_in_team(
             text="У тебя нет прав добавлять игроков в команду. Обратись к капитану",
         )
         return
+    await dao.commit()
+    await team_notifier.notify(joined)
+    if joined.restored:
+        await bot.send_message(
+            chat_id=team.get_chat_id(),  # type: ignore[arg-type]
+            text="Игрок возвращён в команду, я сделаю вид что и не покидал",
+        )
 
 
 @inject
@@ -280,7 +281,7 @@ async def button_join(
         return
     assert callback_query.message
     try:
-        await join_team(target, team, player, dao.team_player, notifier=team_notifier)
+        joined = await join_team(target, team, player, dao.team_player)
     except exceptions.PlayerAlreadyInTeam as e:
         await player_already_in_team(
             e=e,
@@ -288,17 +289,19 @@ async def button_join(
             chat_id=team.get_chat_id(),  # type: ignore[arg-type]
         )
         return
-    except exceptions.PlayerRestoredInTeam:
-        await bot.edit_message_text(
-            chat_id=team.get_chat_id(),
-            message_id=callback_query.message.message_id,
-            text="Игрок возвращён в команду, я сделаю вид что и не покидал",
-        )
-        return
     except exceptions.PermissionsError:
         await callback_query.answer(
             text="У тебя нет прав добавлять игроков в команду. Обратись к капитану",
             show_alert=True,
+        )
+        return
+    await dao.commit()
+    await team_notifier.notify(joined)
+    if joined.restored:
+        await bot.edit_message_text(
+            chat_id=team.get_chat_id(),
+            message_id=callback_query.message.message_id,
+            text="Игрок возвращён в команду, я сделаю вид что и не покидал",
         )
         return
     await bot.edit_message_text(

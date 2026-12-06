@@ -36,8 +36,8 @@ from shvatka.core.utils.exceptions import (
     PromoteError,
     SaltError,
 )
-from shvatka.core.views.game import GameLogEvent, GameLogType, GameLogWriter
-from shvatka.core.views.team import PlayerJoinedTeam, PlayerLeftTeam, TeamNotifier
+from shvatka.core.views.game import GameLogEvent, GameLogType
+from shvatka.core.views.team import PlayerJoinedTeam, PlayerLeftTeam
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,6 @@ async def set_player_username(player: dto.Player, username: str, dao: PlayerUser
     if not is_same_username(player, username) and await dao.is_username_occupied(username):
         raise exceptions.PlayerUsernameOccupied
     await dao.set_username(player, username)
-    await dao.commit()
 
 
 def is_same_username(player: dto.Player, username: str) -> bool:
@@ -107,7 +106,6 @@ async def promote(actor: dto.Player, target: dto.Player, dao: PlayerPromoter):
             player=actor,
         )
     await dao.promote(actor, target)
-    await dao.commit()
     logger.info("player %s promoted for target %s", actor.id, target.id)
 
 
@@ -116,13 +114,12 @@ async def join_team(
     team: dto.Team,
     manager: dto.Player,
     dao: TeamJoiner,
-    notifier: TeamNotifier,
     role: str = DEFAULT_ROLE,
     emoji: str | None = None,
-):
+) -> PlayerJoinedTeam:
     await dao.check_player_free(player)
     await check_can_add_players(manager, team, dao)
-    await _join_team(player, team, manager, dao, notifier, role=role, emoji=emoji)
+    return await _join_team(player, team, manager, dao, role=role, emoji=emoji)
 
 
 async def superuser_force_join_team(
@@ -130,12 +127,11 @@ async def superuser_force_join_team(
     team: dto.Team,
     manager: dto.Player,
     dao: TeamJoiner,
-    notifier: TeamNotifier,
     role: str = DEFAULT_ROLE,
     emoji: str | None = None,
-):
+) -> PlayerJoinedTeam:
     await dao.check_player_free(player)
-    await _join_team(player, team, manager, dao, notifier, role=role, emoji=emoji)
+    return await _join_team(player, team, manager, dao, role=role, emoji=emoji)
 
 
 async def _join_team(
@@ -143,26 +139,21 @@ async def _join_team(
     team: dto.Team,
     manager: dto.Player,
     dao: TeamJoiner,
-    notifier: TeamNotifier,
     role: str = DEFAULT_ROLE,
     emoji: str | None = None,
-) -> None:
+) -> PlayerJoinedTeam:
     try:
         await dao.join_team(player, team, role=role, emoji=emoji)
     except PlayerRestoredInTeam:
-        # the player was previously in this team and is restored rather than re-created;
-        # we still commit and notify, then re-raise so callers can react to the restore
-        await dao.commit()
-        await notifier.notify(PlayerJoinedTeam(team=team, actor=manager, invited=player))
-        raise
-    await dao.commit()
+        # the player was previously in this team and is restored rather than re-created
+        return PlayerJoinedTeam(team=team, actor=manager, invited=player, restored=True)
     logger.info(
         "Captain %s added to team %s player %s",
         manager.id,
         team.id,
         player.id,
     )
-    await notifier.notify(PlayerJoinedTeam(team=team, actor=manager, invited=player))
+    return PlayerJoinedTeam(team=team, actor=manager, invited=player)
 
 
 def is_team_captain(team: dto.Team, player: dto.Player) -> bool:
@@ -208,26 +199,24 @@ async def leave(
     player: dto.Player,
     remover: dto.Player,
     dao: TeamLeaver,
-    notifier: TeamNotifier,
-):
+) -> PlayerLeftTeam:
     team = await dao.get_team(player)
     if not team:
         raise PlayerNotInTeam(player=player)
     if player.id != remover.id:  # player itself always can leave
         await check_can_remove_player(remover, team, dao)
-    await _leave(player, remover, team, dao, notifier)
+    return await _leave(player, remover, team, dao)
 
 
 async def superuser_force_leave(
     player: dto.Player,
     remover: dto.Player,
     dao: TeamLeaver,
-    notifier: TeamNotifier,
-):
+) -> PlayerLeftTeam:
     team = await dao.get_team(player)
     if not team:
         raise PlayerNotInTeam(player=player)
-    await _leave(player, remover, team, dao, notifier)
+    return await _leave(player, remover, team, dao)
 
 
 async def _leave(
@@ -235,8 +224,7 @@ async def _leave(
     remover: dto.Player,
     team: dto.Team,
     dao: TeamLeaver,
-    notifier: TeamNotifier,
-) -> None:
+) -> PlayerLeftTeam:
     if game := await dao.get_active_game():
         await dao.delete(
             dto.WaiverQuery(
@@ -247,8 +235,7 @@ async def _leave(
         )
         await dao.del_player_vote(team_id=team.id, player_id=player.id)
     await dao.leave_team(player)
-    await dao.commit()
-    await notifier.notify(PlayerLeftTeam(team=team, actor=remover, removed=player))
+    return PlayerLeftTeam(team=team, actor=remover, removed=player)
 
 
 def check_allow_be_author(player: dto.Player):
@@ -366,10 +353,9 @@ async def dismiss_promotion(token: str, dao: InviteRemover):
 async def merge_players(
     primary: dto.PlayerWithForum,
     secondary: dto.PlayerWithForum,
-    game_log: GameLogWriter,
     dao: PlayerMerger,
     timeline: list[TimelineItem] | None = None,
-):
+) -> GameLogEvent:
     if primary.has_forum_user():
         raise exceptions.SHDataBreach(
             player=primary,
@@ -408,15 +394,12 @@ async def merge_players(
     await dao.replace_player_season(primary, secondary)
     await dao.delete_player(secondary)
 
-    await dao.commit()
-    await game_log.log(
-        GameLogEvent(
-            GameLogType.PLAYERS_MERGED,
-            {
-                "primary": primary.name_mention,
-                "secondary": secondary.name_mention,
-            },
-        )
+    return GameLogEvent(
+        GameLogType.PLAYERS_MERGED,
+        {
+            "primary": primary.name_mention,
+            "secondary": secondary.name_mention,
+        },
     )
 
 
@@ -569,6 +552,8 @@ async def agree_promotion(
         )
     inviter = await dao.get_by_id(inviter_id)
     await promote(inviter, target, dao)
+    # still a legacy flow with no interactor of its own (SHEP-0018)
+    await dao.commit()
 
 
 async def get_teams_history(

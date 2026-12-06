@@ -52,7 +52,7 @@ from shvatka.core.utils.exceptions import (
     TeamError,
 )
 from shvatka.core.views.game import GameLogEvent, GameLogType, GameLogWriter
-from shvatka.core.views.team import TeamNotifier, TeamRenamed
+from shvatka.core.views.team import TeamEvent, TeamNotifier, TeamRenamed
 
 
 @dataclass
@@ -161,14 +161,12 @@ class AddPlayerToTeamInteractor:
         manager = await identity.get_required_player()
         team = await get_team_by_id(team_id, self.team_dao)
         player = await self.player_dao.get_by_id(player_id)
-        with contextlib.suppress(PlayerRestoredInTeam):
-            await join_team(
-                player, team, manager, self.dao, notifier=self.notifier, role=role or DEFAULT_ROLE
-            )
+        joined = await join_team(player, team, manager, self.dao, role=role or DEFAULT_ROLE)
         if emoji is not None:
             team_player = await self.dao.get_team_player(player)
             await self.dao.change_emoji(team_player, emoji)
-            await self.dao.commit()
+        await self.dao.commit()
+        await self.notifier.notify(joined)
         return await get_full_team_player(player, team, self.dao)
 
 
@@ -181,7 +179,9 @@ class RemovePlayerFromTeamInteractor:
     async def __call__(self, player_id: int, identity: IdentityProvider) -> None:
         remover = await identity.get_required_player()
         player = await self.player_dao.get_by_id(player_id)
-        await leave(player, remover, self.dao, notifier=self.notifier)
+        left = await leave(player, remover, self.dao)
+        await self.dao.commit()
+        await self.notifier.notify(left)
 
 
 @dataclass
@@ -258,6 +258,7 @@ class JoinCaptainedTeamInteractor:
                 doc_page=DocPage.JOIN_TEAM,
             )
         current = await self.dao.get_team(player)
+        events: list[TeamEvent] = []
         if current is not None:
             if current.id == team.id:
                 raise PlayerAlreadyInTeam(
@@ -274,11 +275,11 @@ class JoinCaptainedTeamInteractor:
                     notify_user=f"Сначала нужно выйти из команды «{current.name}»",
                     doc_page=DocPage.LEAVE_TEAM,
                 )
-            await leave(player, player, self.dao, notifier=self.notifier)
-        with contextlib.suppress(PlayerRestoredInTeam):
-            await join_team(
-                player, team, player, self.dao, notifier=self.notifier, role=CAPTAIN_ROLE
-            )
+            events.append(await leave(player, player, self.dao))
+        events.append(await join_team(player, team, player, self.dao, role=CAPTAIN_ROLE))
+        await self.dao.commit()
+        for event in events:
+            await self.notifier.notify(event)
         return await get_full_team_player(player, team, self.dao)
 
 
@@ -293,7 +294,10 @@ class ChangeCaptainInteractor:
         actor = await identity.get_required_player()
         team = await get_team_by_id(team_id, self.dao)
         check_can_change_captain(actor, team)
-        return await change_captain(team, actor, new_captain_id, self.dao, self.notifier)
+        changed = await change_captain(team, actor, new_captain_id, self.dao)
+        await self.dao.commit()
+        await self.notifier.notify(changed)
+        return changed.team
 
 
 @dataclass

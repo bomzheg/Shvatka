@@ -14,7 +14,6 @@ from shvatka.core.players.player import join_team
 from shvatka.core.utils.datetime_utils import tz_utc
 from shvatka.infrastructure.db.dao.holder import HolderDao
 from tests.fixtures.chat_constants import create_tg_chat
-from tests.mocks.team_notifier import TeamNotifierMock
 
 
 def auth_cookies(token: Token) -> dict[str, str]:
@@ -41,7 +40,8 @@ async def test_feed_after_team_rename(
     hermione_token: Token,
     dao: HolderDao,
 ):
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
     old_name = gryffindor.name
 
     edit = await client.put(

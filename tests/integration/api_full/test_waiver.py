@@ -7,7 +7,6 @@ from shvatka.core.models import dto
 from shvatka.core.models.enums.played import Played
 from shvatka.core.players.player import join_team
 from shvatka.infrastructure.db.dao.holder import HolderDao
-from tests.mocks.team_notifier import TeamNotifierMock
 
 
 def auth_cookies(token: Token) -> dict[str, str]:
@@ -30,7 +29,8 @@ async def test_replace_current_waivers(
     dao: HolderDao,
     check_dao: HolderDao,
 ):
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
     await dao.game.start_waivers(game)
     await dao.commit()
 
@@ -69,7 +69,8 @@ async def test_replace_current_waivers_removes_absent(
     dao: HolderDao,
     check_dao: HolderDao,
 ):
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
     await dao.game.start_waivers(game)
     await dao.waiver.upsert(
         dto.Waiver(player=hermione, team=gryffindor, game=game, played=Played.yes)
@@ -100,7 +101,8 @@ async def test_replace_current_waivers_forbidden_for_non_captain(
     auth: AuthProperties,
     dao: HolderDao,
 ):
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
     await dao.game.start_waivers(game)
     await dao.commit()
     hermione_token = auth.create_user_token(hermione)

@@ -126,12 +126,9 @@ async def remove_player_handler(
     player_id = manager.dialog_data["selected_player_id"]
     player = await get_player_by_id(player_id, dao.player)
     await get_actual_teammate(player, captain_team_player.team, dao.team_player)
-    await leave(
-        player=player,
-        remover=captain_team_player.player,
-        dao=team_leaver,
-        notifier=team_notifier,
-    )
+    left = await leave(player=player, remover=captain_team_player.player, dao=team_leaver)
+    await team_leaver.commit()
+    await team_notifier.notify(left)
     await manager.switch_to(state=states.CaptainsBridgeSG.players)
 
 
@@ -290,7 +287,7 @@ async def gotten_user_request(
     bot: Bot = manager.middleware_data["bot"]
     chat = await identity.get_required_chat()
     try:
-        await join_team(player, team, captain, dao.team_player, notifier=team_notifier)
+        joined = await join_team(player, team, captain, dao.team_player)
     except exceptions.PlayerAlreadyInTeam as e:
         await player_already_in_team(
             e=e,
@@ -298,7 +295,9 @@ async def gotten_user_request(
             chat_id=captain.get_chat_id(),  # type: ignore[arg-type]
         )
         return
-    except exceptions.PlayerRestoredInTeam:
+    await dao.commit()
+    await team_notifier.notify(joined)
+    if joined.restored:
         await bot.send_message(
             chat_id=captain.get_chat_id(),  # type: ignore[arg-type]
             text="Игрок возвращён в команду, я сделаю вид что и не покидал",

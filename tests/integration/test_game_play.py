@@ -1,4 +1,3 @@
-from contextlib import suppress
 from datetime import datetime, timedelta
 
 import pytest
@@ -37,7 +36,6 @@ from tests.mocks.game_log import GameLogWriterMock
 from tests.mocks.game_view import GameViewMock
 from tests.mocks.org_notifier import OrgNotifierMock
 from tests.mocks.scheduler_mock import SchedulerMock
-from tests.mocks.team_notifier import TeamNotifierMock
 from tests.mocks.view_sender import ViewSenderMock
 from tests.utils.time_key import assert_time_key
 
@@ -212,7 +210,8 @@ async def test_game_play(
         dao=GamePlayerDaoImpl(dao), current_game=current_game, locker=locker
     )
     # delete slytherin from game
-    await leave(draco, draco, TeamLeaverImpl(dao), notifier=TeamNotifierMock())
+    await leave(draco, draco, TeamLeaverImpl(dao))
+    await dao.commit()
 
     dummy_view = GameViewMock()
     dummy_log = GameLogWriterMock()
@@ -330,7 +329,8 @@ async def test_fast_play_routed_game(
         dao=GamePlayerDaoImpl(dao), current_game=current_game, locker=locker
     )
     # delete slytherin from game
-    await leave(draco, draco, TeamLeaverImpl(dao), notifier=TeamNotifierMock())
+    await leave(draco, draco, TeamLeaverImpl(dao))
+    await dao.commit()
     dummy_view = GameViewMock()
     dummy_log = GameLogWriterMock()
 
@@ -408,7 +408,8 @@ async def test_cycle_play_routed_game(
         dao=GamePlayerDaoImpl(dao), current_game=current_game, locker=locker
     )
     # delete slytherin from game
-    await leave(draco, draco, TeamLeaverImpl(dao), notifier=TeamNotifierMock())
+    await leave(draco, draco, TeamLeaverImpl(dao))
+    await dao.commit()
     dummy_view = GameViewMock()
     dummy_log = GameLogWriterMock()
 
@@ -512,7 +513,8 @@ async def test_get_current_hints(
     hermione: dto.Player,
     gryffindor: dto.Team,
 ):
-    await leave(ron, ron, TeamLeaverImpl(dao), notifier=TeamNotifierMock())
+    await leave(ron, ron, TeamLeaverImpl(dao))
+    await dao.commit()
     level_time = models.LevelTime(
         game_id=game_with_waivers.id,
         team_id=gryffindor.id,
@@ -536,8 +538,8 @@ async def test_get_current_hints(
     }
     with pytest.raises(exceptions.PlayerNotInTeam):
         await interactor(MockIdentityProvider(user=ron._user, player=ron))
-    with suppress(exceptions.PlayerRestoredInTeam):
-        await join_team(ron, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(ron, gryffindor, harry, dao.team_player)
+    await dao.commit()
     with pytest.raises(exceptions.WaiverError):
         await interactor(MockIdentityProvider(user=ron._user, player=ron, team=gryffindor))
 
@@ -614,7 +616,8 @@ async def test_get_passed_levels_requires_waiver(
     harry: dto.Player,
     gryffindor: dto.Team,
 ):
-    await leave(ron, ron, TeamLeaverImpl(dao), notifier=TeamNotifierMock())
+    await leave(ron, ron, TeamLeaverImpl(dao))
+    await dao.commit()
     dao.level_time._save(
         models.LevelTime(
             game_id=game_with_waivers.id,
@@ -626,7 +629,7 @@ async def test_get_passed_levels_requires_waiver(
     await dao.commit()
     interactor = await dishka_request.get(PassedLevelsReaderInteractor)
 
-    with suppress(exceptions.PlayerRestoredInTeam):
-        await join_team(ron, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(ron, gryffindor, harry, dao.team_player)
+    await dao.commit()
     with pytest.raises(exceptions.WaiverError):
         await interactor(MockIdentityProvider(user=ron._user, player=ron, team=gryffindor))

@@ -1,4 +1,3 @@
-import contextlib
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -40,7 +39,6 @@ from shvatka.core.services.organizers import check_allow_manage_orgs, get_orgs
 from shvatka.core.services.team import get_team_by_id, merge_teams
 from shvatka.core.utils.defaults_constants import DEFAULT_ROLE
 from shvatka.core.utils.exceptions import (
-    PlayerRestoredInTeam,
     PromoteError,
     RequestNotPending,
     RequestPermissionError,
@@ -444,8 +442,8 @@ class AcceptRequestInteractor:
         inviter = await self.player_dao.get_by_id(request.initiator_id)
         updated = await self._resolve(request, RequestStatus.accepted, actor)
         await self._notify_initiator(request, NotificationType.request_accepted, actor)
-        # promote commits, taking the resolution and notification along
         await promote(inviter, actor, self.player_promoter)
+        await self.requests.commit()
         await self._submit_resolved(updated)
         return updated
 
@@ -466,8 +464,9 @@ class AcceptRequestInteractor:
         )
         updated = await self._resolve(request, RequestStatus.accepted, admin)
         await self._notify_initiator(request, NotificationType.request_accepted, admin)
-        # merge_teams commits, taking the resolution and notification along
-        await merge_teams(captain, primary, secondary, self.game_log, self.team_merger)
+        log_event = await merge_teams(captain, primary, secondary, self.team_merger)
+        await self.requests.commit()
+        await self.game_log.log(log_event)
         await self._submit_resolved(updated)
         return updated
 
@@ -492,8 +491,9 @@ class AcceptRequestInteractor:
         )
         updated = await self._resolve(request, RequestStatus.accepted, admin)
         await self._notify_initiator(request, NotificationType.request_accepted, admin)
-        # merge_players commits, taking the resolution and notification along
-        await merge_players(primary, secondary, self.game_log, self.player_merger, timeline)
+        log_event = await merge_players(primary, secondary, self.player_merger, timeline)
+        await self.requests.commit()
+        await self.game_log.log(log_event)
         await self._submit_resolved(updated)
         return updated
 
@@ -505,16 +505,11 @@ class AcceptRequestInteractor:
         role: str | None,
         emoji: str | None,
     ) -> None:
-        with contextlib.suppress(PlayerRestoredInTeam):
-            await join_team(
-                player,
-                team,
-                manager,
-                self.team_joiner,
-                notifier=self.team_notifier,
-                role=role or DEFAULT_ROLE,
-                emoji=emoji,
-            )
+        joined = await join_team(
+            player, team, manager, self.team_joiner, role=role or DEFAULT_ROLE, emoji=emoji
+        )
+        await self.requests.commit()
+        await self.team_notifier.notify(joined)
 
     async def _resolve(
         self, request: ndto.ActionRequest, status: RequestStatus, actor: dto.Player

@@ -21,6 +21,8 @@ class TeamEvent:
 @dataclass
 class PlayerJoinedTeam(TeamEvent):
     invited: dto.Player
+    restored: bool = False
+    """The player had left this team before and got their old membership back."""
 
     @property
     def by_self(self) -> bool:

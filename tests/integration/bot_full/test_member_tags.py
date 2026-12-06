@@ -58,7 +58,9 @@ async def test_tag_set_and_cleared_on_team_ops(
     notifier: BotTeamNotifier,
     bot_session: BaseSession,
 ):
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=notifier)
+    event = await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
+    await notifier.notify(event)
 
     (tag,) = tags(bot_session)
     assert tag.chat_id == PUBLIC_CHAT
@@ -66,7 +68,9 @@ async def test_tag_set_and_cleared_on_team_ops(
     # the team name is longer than the 16 characters telegram allows in a tag
     assert render_tag(gryffindor.name) == tag.tag
 
-    await leave(hermione, hermione, TeamLeaverImpl(dao), notifier=notifier)
+    left = await leave(hermione, hermione, TeamLeaverImpl(dao))
+    await dao.commit()
+    await notifier.notify(left)
 
     _, cleared = tags(bot_session)
     assert hermione.get_chat_id() == cleared.user_id
@@ -82,7 +86,9 @@ async def test_tags_follow_team_rename(
     notifier: BotTeamNotifier,
     bot_session: BaseSession,
 ):
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=notifier)
+    event = await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
+    await notifier.notify(event)
     captain = await get_full_team_player(harry, gryffindor, dao.team_player)
 
     await rename_team(gryffindor, captain, "Гриффиндор", dao.team, notifier)

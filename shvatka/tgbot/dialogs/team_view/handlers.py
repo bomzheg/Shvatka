@@ -44,5 +44,7 @@ async def on_leave_team(
     team_leaver: FromDishka[TeamLeaver],
 ):
     player = (await get_actual_team_player(identity)).player
-    await leave(player, player, team_leaver, notifier=team_notifier)
+    left = await leave(player, player, team_leaver)
+    await team_leaver.commit()
+    await team_notifier.notify(left)
     await dialog_manager.done()

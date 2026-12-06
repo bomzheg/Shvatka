@@ -35,13 +35,15 @@ async def game(
     retort: Retort,
     file_gateway: FileGateway,
 ) -> dto.FullGame:
-    return await upsert_game(
+    game = await upsert_game(
         complex_scn,
         author,
         GameUpserterImpl(dao),
         retort,
         file_gateway,
     )
+    await dao.commit()
+    return game
 
 
 @pytest_asyncio.fixture
@@ -168,6 +170,7 @@ async def routed_game(
     retort: Retort,
 ):
     game = await upsert_game(routed_scn, author, GameUpserterImpl(dao), retort, file_gateway)
+    await dao.commit()
     await dao.game.set_start_at(game, datetime.fromisoformat("2025-04-12T16:00:00Z"))
     await dao.commit()
     return game
@@ -296,6 +299,7 @@ async def add_waivers(
     await join_team(ron, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
 
     await start_waivers(game, author, dao.game)
+    await dao.commit()
     waiver_vote_adder = await request_dishka.get(WaiverVoteAdder)
     await add_vote(game, gryffindor, harry, Played.yes, waiver_vote_adder)
     await add_vote(game, gryffindor, hermione, Played.yes, waiver_vote_adder)

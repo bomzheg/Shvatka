@@ -75,6 +75,7 @@ async def test_my_games_list(
     dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft for list", dao=GameCreatorImpl(dao))
+    await dao.commit()
     resp = await client.get("/games/my", cookies=auth_cookies(auth, author))
     assert resp.status_code == 200, resp.text
     ids = [g["id"] for g in resp.json()["content"]]
@@ -113,6 +114,7 @@ async def test_scenario_files_round_trip(
     dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft with file ref", dao=GameCreatorImpl(dao))
+    await dao.commit()
     cookies = auth_cookies(auth, author)
     # upload a file and reference it from a hint
     up = await client.post(
@@ -172,6 +174,7 @@ async def test_photo_hint_spoiler_round_trip(
     dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft with spoiler", dao=GameCreatorImpl(dao))
+    await dao.commit()
     cookies = auth_cookies(auth, author)
     up = await client.post(
         f"/cdn/games/{game.id}/files",
@@ -231,6 +234,7 @@ async def test_change_scenario(
     retort: Retort,
 ):
     game = await create_game(author=author, name="draft to fill", dao=GameCreatorImpl(dao))
+    await dao.commit()
     resp = await client.put(
         f"/games/my/{game.id}/scenario",
         json=SNAKE_SCENARIO,
@@ -257,6 +261,7 @@ async def test_rename_game(
     check_dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft to rename", dao=GameCreatorImpl(dao))
+    await dao.commit()
     resp = await client.put(
         f"/games/my/{game.id}/name",
         json={"name": "  переименованная игра  "},
@@ -299,9 +304,11 @@ async def test_rename_game_to_a_taken_name_forbidden(
     check_dao: HolderDao,
 ):
     occupied = await create_game(author=author, name="name already used", dao=GameCreatorImpl(dao))
+    await dao.commit()
     game = await create_game(
         author=author, name="draft wanting that name", dao=GameCreatorImpl(dao)
     )
+    await dao.commit()
     resp = await client.put(
         f"/games/my/{game.id}/name",
         json={"name": occupied.name},
@@ -324,6 +331,7 @@ async def test_rename_game_to_an_empty_name_forbidden(
     game = await create_game(
         author=author, name="draft keeping its name", dao=GameCreatorImpl(dao)
     )
+    await dao.commit()
     resp = await client.put(
         f"/games/my/{game.id}/name",
         json={"name": "   "},
@@ -362,6 +370,7 @@ async def test_change_start_at(
     dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft to schedule", dao=GameCreatorImpl(dao))
+    await dao.commit()
     start_at = datetime.now(tz=tz_utc) + timedelta(days=1)
     resp = await client.put(
         f"/games/my/{game.id}/start_at",
@@ -391,6 +400,7 @@ async def test_change_status(
     dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft to publish", dao=GameCreatorImpl(dao))
+    await dao.commit()
     resp = await client.put(
         f"/games/my/{game.id}/status",
         json={"status": GameStatus.getting_waivers.value},
@@ -410,6 +420,7 @@ async def test_upload_game_file(
     dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft with files", dao=GameCreatorImpl(dao))
+    await dao.commit()
     resp = await client.post(
         f"/cdn/games/{game.id}/files",
         files={"file": ("note.txt", b"hello world", "text/plain")},
@@ -432,6 +443,7 @@ async def test_rename_game_file(
     dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft rename file", dao=GameCreatorImpl(dao))
+    await dao.commit()
     cookies = auth_cookies(auth, author)
     up = await client.post(
         f"/cdn/games/{game.id}/files",
@@ -466,6 +478,7 @@ async def test_rename_foreign_game_file_forbidden(
     game = await create_game(
         author=author, name="draft rename forbidden", dao=GameCreatorImpl(dao)
     )
+    await dao.commit()
     up = await client.post(
         f"/cdn/games/{game.id}/files",
         files={"file": ("note.txt", b"hello world", "text/plain")},
@@ -490,6 +503,7 @@ async def test_rename_file_not_in_game(
     dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft rename missing", dao=GameCreatorImpl(dao))
+    await dao.commit()
     resp = await client.patch(
         f"/cdn/games/{game.id}/files/00000000-0000-0000-0000-000000000000",
         json={"filename": "renamed"},
@@ -506,6 +520,7 @@ async def test_uploaded_file_listed_without_reference(
     dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft unref file", dao=GameCreatorImpl(dao))
+    await dao.commit()
     cookies = auth_cookies(auth, author)
     # upload a file for the game but never reference it from any level
     up = await client.post(
@@ -586,6 +601,7 @@ async def test_rename_level_keeps_its_row(
     retort: Retort,
 ):
     game = await create_game(author=author, name="draft to rename level", dao=GameCreatorImpl(dao))
+    await dao.commit()
     cookies = auth_cookies(auth, author)
     resp = await client.put(f"/games/my/{game.id}/scenario", json=SNAKE_SCENARIO, cookies=cookies)
     assert resp.status_code == 200, resp.text
@@ -613,6 +629,7 @@ async def test_swap_level_names(
     retort: Retort,
 ):
     game = await create_game(author=author, name="draft to swap levels", dao=GameCreatorImpl(dao))
+    await dao.commit()
     cookies = auth_cookies(auth, author)
     resp = await client.put(f"/games/my/{game.id}/scenario", json=SNAKE_SCENARIO, cookies=cookies)
     assert resp.status_code == 200, resp.text
@@ -644,6 +661,7 @@ async def test_rename_of_unknown_level_refused(
     check_dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft bad rename", dao=GameCreatorImpl(dao))
+    await dao.commit()
     cookies = auth_cookies(auth, author)
     resp = await client.put(f"/games/my/{game.id}/scenario", json=SNAKE_SCENARIO, cookies=cookies)
     assert resp.status_code == 200, resp.text

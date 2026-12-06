@@ -115,13 +115,11 @@ async def flip_permission(
 ):
     check_allow_manage_orgs(org.game, manager.id)
     await dao.flip_permission(org, permission)
-    await dao.commit()
 
 
 async def flip_deleted(manager: dto.Player, org: dto.SecondaryOrganizer, dao: OrgDeletedFlipper):
     check_allow_manage_orgs(org.game, manager.id)
     await dao.flip_deleted(org)
-    await dao.commit()
 
 
 def check_is_org(org: dto.Organizer | None, player: dto.Player, game: dto.Game) -> dto.Organizer:

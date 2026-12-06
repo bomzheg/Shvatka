@@ -72,7 +72,6 @@ async def upsert_game(
     game = await dao.upsert_game(author, game_scn)
     levels = await save_game_levels(author, game, game_scn.levels, dao, changes)
     await dao.bump_scenario_version(game.id)
-    await dao.commit()
     return game.to_full_game(levels)
 
 
@@ -103,7 +102,6 @@ async def update_game_scenario(
     await dao.bump_scenario_version(game.id)
     # the draft became the scenario: it has nothing left to keep (SHEP-0016)
     await dao.delete_draft(game.id)
-    await dao.commit()
     return game.to_full_game(levels)
 
 
@@ -124,7 +122,6 @@ async def create_game(
         linked = await dao.link_to_game(level, game)
         await sync_files_for_level(linked, dao)
         linked_levels.append(linked)
-    await dao.commit()
     return game
 
 
@@ -233,7 +230,6 @@ async def rename_game(
             )
         await dao.rename_game(game, name)
         game.name = name
-    await dao.commit()
     return game
 
 
@@ -243,7 +239,6 @@ async def start_waivers(game: dto.Game, author: dto.Player, dao: WaiverStarter):
     check_game_editable(game)
     await check_no_game_active(dao)
     await dao.start_waivers(game)
-    await dao.commit()
 
 
 async def plain_start(
@@ -264,8 +259,6 @@ async def plain_start(
     await scheduler.plain_prepare(game)
     await scheduler.plain_start(game)
 
-    await dao.commit()
-
 
 async def cancel_planed_start(
     game: dto.Game, author: dto.Player, scheduler: Scheduler, dao: GameStartPlanner
@@ -275,7 +268,6 @@ async def cancel_planed_start(
     await dao.cancel_start(game)
     game.start_at = None
     await scheduler.cancel_scheduled_game(game)
-    await dao.commit()
 
 
 async def complete_game(game: dto.Game, dao: GameCompleter):
@@ -287,7 +279,6 @@ async def complete_game(game: dto.Game, dao: GameCompleter):
         # keeps it, or the archive would renumber itself behind everyone.
         await dao.set_number(game, await dao.get_max_number() + 1)
     await dao.set_completed(game)
-    await dao.commit()
 
 
 async def check_no_other_game_active(dao: ActiveGameFinder, game: dto.Game):

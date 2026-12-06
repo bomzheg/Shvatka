@@ -61,6 +61,7 @@ async def test_get_all_teams_two_teams(gryffindor: dto.Team, slytherin: dto.Team
 @pytest.mark.asyncio
 async def test_get_played(gryffindor: dto.Team, finished_game: dto.Game, dao: HolderDao):
     await complete_game(finished_game, dao.game)
+    await dao.commit()
     games = await get_played_games(gryffindor, dao.team)
     assert len(games) == 1
     assert finished_game.id == games[0].id

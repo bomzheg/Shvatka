@@ -656,6 +656,7 @@ async def test_admin_edit_completed_game_scenario(
     check_dao: HolderDao,
 ):
     await complete_game(game, dao)
+    await dao.commit()
     resp = await client.put(
         f"/admin/games/{game.id}/scenario",
         json={"scenario": ADMIN_SCENARIO},
@@ -686,6 +687,7 @@ async def test_admin_change_completed_game_author(
     check_dao: HolderDao,
 ):
     await complete_game(game, dao)
+    await dao.commit()
     resp = await client.put(
         f"/admin/games/{game.id}/scenario",
         json={"scenario": ADMIN_SCENARIO, "author_id": harry.id},
@@ -706,6 +708,7 @@ async def test_admin_edit_game_forbidden_for_non_superuser(
     dao: HolderDao,
 ):
     await complete_game(game, dao)
+    await dao.commit()
     resp = await client.put(
         f"/admin/games/{game.id}/scenario",
         json={"scenario": ADMIN_SCENARIO},
@@ -725,6 +728,7 @@ async def test_admin_upload_file_to_completed_game(
     check_dao: HolderDao,
 ):
     await complete_game(game, dao)
+    await dao.commit()
     resp = await client.post(
         f"/admin/games/{game.id}/files",
         files={"file": ("note.txt", b"admin uploaded", "text/plain")},
@@ -749,6 +753,7 @@ async def test_admin_upload_file_forbidden_for_non_superuser(
     dao: HolderDao,
 ):
     await complete_game(game, dao)
+    await dao.commit()
     resp = await client.post(
         f"/admin/games/{game.id}/files",
         files={"file": ("note.txt", b"nope", "text/plain")},
@@ -861,6 +866,7 @@ async def test_admin_reads_the_scenario_once_the_game_is_complete(
     dao: HolderDao,
 ):
     await complete_game(game, dao)
+    await dao.commit()
     resp = await client.get(
         f"/games/{game.id}",
         cookies=auth_cookies(admin_token),
@@ -949,6 +955,7 @@ async def test_admin_games_list_shows_completed_games(
 ):
     await set_status(game, GameStatus.finished, dao)
     await complete_game(game, dao)
+    await dao.commit()
     resp = await client.get(
         "/admin/games",
         cookies=auth_cookies(admin_token),
@@ -1098,6 +1105,7 @@ async def test_admin_keeps_the_number_of_a_completed_game(
 ):
     await set_status(game, GameStatus.finished, dao)
     await complete_game(game, dao)
+    await dao.commit()
     number = (await check_dao.game.get_by_id(game.id)).number
 
     for status in (GameStatus.finished, GameStatus.complete):

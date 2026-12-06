@@ -98,6 +98,10 @@ came out of it*.
 | xref:shep-0017-level-names-per-game.adoc[SHEP-0017]
 | Level names are unique per game
 | Implemented
+
+| xref:shep-0018-commit-only-in-interactors.adoc[SHEP-0018]
+| Commit only in interactors
+| Accepted, partially implemented
 |===
 
 == Status vocabulary

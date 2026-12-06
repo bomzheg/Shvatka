@@ -508,10 +508,16 @@ async def test_a_replanned_game_drags_its_date_along():
         results=GAME.results,
     )
 
-    await LinkedSlotSync(dao=dao, changes=changes_of(dao, announcer))(moved_game, AUTHOR)
+    commits = dao.commits
+    sync = LinkedSlotSync(dao=dao, changes=changes_of(dao, announcer))
 
+    moved_season = await sync(moved_game, AUTHOR)
+
+    assert moved_season == YEAR
     assert (await dao.get_slot(slot_id)).slot_date == date(YEAR, 5, 24)
     assert dao.changes[0].payload["reason"] == "game_rescheduled"
+    # the move rides on the re-plan's transaction: the interactor commits it
+    assert dao.commits == commits
 
 
 @pytest.mark.asyncio
@@ -519,7 +525,7 @@ async def test_a_game_in_no_date_changes_nothing():
     dao, announcer = make_dao(), SeasonAnnouncerMock()
     await publish(dao, announcer)
 
-    await LinkedSlotSync(dao=dao, changes=changes_of(dao, announcer))(GAME, AUTHOR)
+    assert await LinkedSlotSync(dao=dao, changes=changes_of(dao, announcer))(GAME, AUTHOR) is None
 
     assert dao.changes == []
 

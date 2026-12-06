@@ -64,6 +64,7 @@ async def test_upsert_game_saves_the_files_telegram_took(
         retort,
         file_gateway,
     )
+    await dao.commit()
 
     assert telegram.sent == [GUID]
     assert await check_dao.game.count() == 1

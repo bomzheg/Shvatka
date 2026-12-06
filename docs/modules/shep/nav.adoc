@@ -17,4 +17,5 @@
 ** xref:shep-0015-smart-pagers.adoc[SHEP-0015 Smart pagers]
 ** xref:shep-0016-scenario-drafts.adoc[SHEP-0016 Scenario drafts]
 ** xref:shep-0017-level-names-per-game.adoc[SHEP-0017 Level names per game]
+** xref:shep-0018-commit-only-in-interactors.adoc[SHEP-0018 Commit only in interactors]
 ** xref:template.adoc[SHEP template]

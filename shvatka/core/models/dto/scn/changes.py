@@ -34,7 +34,10 @@ def match_saved_levels[T](
     new_level_ids: Sequence[str],
     changes: ScenarioChanges,
 ) -> list[T | None]:
-    """None means a new row. A new level taking a name that was renamed away gets one too."""
+    """One entry per new_level_ids item, in the same order.
+
+    None means a new row. A new level taking a name that was renamed away gets one too.
+    """
     renamed_from = {rename.new: rename.old for rename in changes.level_rename}
     for rename in changes.level_rename:
         if rename.old not in saved_levels:

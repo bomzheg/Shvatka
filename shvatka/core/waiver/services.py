@@ -121,7 +121,6 @@ async def replace_team_waivers(
         )
         await dao.upsert(waiver)
         result.append(waiver)
-    await dao.commit()
     return result
 
 

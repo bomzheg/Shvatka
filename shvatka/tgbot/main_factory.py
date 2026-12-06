@@ -24,6 +24,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from shvatka.common.factory import TelegraphProvider
+from shvatka.core.interfaces.bus import Bus
 from shvatka.core.interfaces.clients.file_storage import FileStorage
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.interfaces.nursery import Nursery
@@ -272,6 +273,7 @@ class GameToolsProvider(Provider):
         hint_sender: HintSender,
         resolver: HintContentResolver,
         dao: HolderDao,
+        bus: Bus,
         config: BotConfig,
     ) -> GameBotReleasePublisher:
         return GameBotReleasePublisher(
@@ -279,6 +281,7 @@ class GameToolsProvider(Provider):
             hint_sender=hint_sender,
             resolver=resolver,
             dao=dao.game,
+            bus=bus,
             log_chat_id=config.game_log_chat,
         )
 

@@ -12,6 +12,7 @@ from typing import Any
 from pywebpush import WebPushException, webpush
 
 from shvatka.api.app.config.models.push import PushConfig
+from shvatka.core.interfaces.bus import Bus, PushSubscriptionsExpired
 from shvatka.infrastructure.db.dao.rdb.push_subscription import PushSubscriptionDAO
 from shvatka.infrastructure.db.models.push_subscription import PushSubscription
 
@@ -70,6 +71,7 @@ class _Recipient:
 class WebPushSender:
     config: PushConfig
     dao: PushSubscriptionDAO
+    bus: Bus
 
     # a push is a blocking https call in a thread; the bound keeps the pool sane
     PARALLEL: typing.ClassVar[int] = 10
@@ -126,10 +128,10 @@ class WebPushSender:
     async def _disable(self, expired: Sequence[_Recipient]) -> None:
         if not expired:
             return
-        for recipient in expired:
-            await self.dao.disable_by_endpoint(recipient.endpoint)
-            logger.info("disabled expired web push subscription %s", recipient.id)
-        await self.dao.commit()
+        logger.info("web push subscriptions expired: %s", [r.id for r in expired])
+        await self.bus.submit(
+            PushSubscriptionsExpired(endpoints=tuple(r.endpoint for r in expired))
+        )
 
     def _send_sync(self, recipient: _Recipient, message: PushMessage) -> None:
         webpush(

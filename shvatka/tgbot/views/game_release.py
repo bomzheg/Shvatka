@@ -12,6 +12,7 @@ from aiogram.types import (
     InputMediaVideo,
 )
 
+from shvatka.core.interfaces.bus import Bus, ReleasePosted, ReleaseTakenDown
 from shvatka.core.models import dto, enums
 from shvatka.core.models.dto import hints
 from shvatka.core.views.game import GameReleasePublisher
@@ -43,6 +44,7 @@ class GameBotReleasePublisher(GameReleasePublisher):
     hint_sender: HintSender
     resolver: HintContentResolver
     dao: GameDao
+    bus: Bus
     log_chat_id: int
 
     async def publish(self, game: dto.Game, release: dto.GameRelease) -> None:
@@ -67,8 +69,7 @@ class GameBotReleasePublisher(GameReleasePublisher):
         for hint in release.parts:
             message = await self.hint_sender.send_hint(hint, self.log_chat_id)
             posted.append(dto.BotMessage(chat_id=self.log_chat_id, message_id=message.message_id))
-        await self.dao.save_release_post(release.game_id, posted)
-        await self.dao.commit()
+        await self.bus.submit(ReleasePosted(game_id=release.game_id, messages=tuple(posted)))
         logger.info("release of game %s posted to chat %s", release.game_id, self.log_chat_id)
 
     async def edit(self, release: dto.GameRelease, posted: list[dto.BotMessage]) -> bool:
@@ -131,5 +132,4 @@ class GameBotReleasePublisher(GameReleasePublisher):
             # a message too old to delete is struck through instead, so the
             # channel never keeps a release that no longer exists
             await total_remove_msg(self.bot, chat_id=message.chat_id, msg_id=message.message_id)
-        await self.dao.clear_release_post(game_id)
-        await self.dao.commit()
+        await self.bus.submit(ReleaseTakenDown(game_id=game_id))

@@ -52,13 +52,15 @@ class ReplaceTeamWaiversInteractor:
         approver = await identity.get_required_player()
         team = await identity.get_required_team()
         game = await self.current_game.get_required_game()
-        return await replace_team_waivers(
+        waivers = await replace_team_waivers(
             game=game,
             team=team,
             approver=approver,
             votes=votes,
             dao=self.dao,
         )
+        await self.dao.commit()
+        return waivers
 
 
 class AddWaiverVoteInteractor:

@@ -1,9 +1,18 @@
+import logging
 from collections.abc import Collection
 from dataclasses import dataclass
 
+from shvatka.core.interfaces.bus import NotificationsIssued, PushSubscriptionsExpired
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.notifications import dto
-from shvatka.core.notifications.adapters import NotificationMarker, NotificationReader
+from shvatka.core.notifications.adapters import (
+    ExpiredPushSubscriptionDisabler,
+    NotificationMarker,
+    NotificationReader,
+    NotificationWriter,
+)
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -61,3 +70,33 @@ class MarkAllNotificationsReadInteractor:
         player = await identity.get_required_player()
         await self.dao.mark_all_read(player.id)
         await self.dao.commit()
+
+
+@dataclass
+class IssueNotificationsInteractor:
+    dao: NotificationWriter
+
+    async def __call__(self, event: NotificationsIssued) -> None:
+        if not event.recipient_ids:
+            return
+        await self.dao.create_for_recipients(
+            recipient_ids=event.recipient_ids,
+            type_=event.type_,
+            severity=event.severity,
+            actor_id=event.actor_id,
+            payload=event.payload,
+        )
+        await self.dao.commit()
+
+
+@dataclass
+class DisableExpiredPushSubscriptionsInteractor:
+    dao: ExpiredPushSubscriptionDisabler
+
+    async def __call__(self, event: PushSubscriptionsExpired) -> None:
+        if not event.endpoints:
+            return
+        for endpoint in event.endpoints:
+            await self.dao.disable_by_endpoint(endpoint)
+        await self.dao.commit()
+        logger.info("disabled %s expired web push subscriptions", len(event.endpoints))

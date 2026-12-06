@@ -5,6 +5,8 @@ import pytest
 
 from shvatka.api.app.utils.push import PushMessage, PushUrgency
 from shvatka.api.app.utils.web_input import WebTeamNotifier
+from shvatka.core.interfaces.bus import Event, NotificationsIssued
+from shvatka.core.notifications.interactors import IssueNotificationsInteractor
 from shvatka.core.views.team import (
     CaptainChanged,
     PlayerJoinedTeam,
@@ -33,6 +35,17 @@ class FakeNotificationDao:
         self.commits += 1
 
 
+class NotificationsBus:
+    """Runs the real handler, as `InMemoryBus` does for `NotificationsIssued`."""
+
+    def __init__(self, dao: FakeNotificationDao) -> None:
+        self.handler = IssueNotificationsInteractor(dao=dao)
+
+    async def submit(self, event: Event) -> None:
+        assert isinstance(event, NotificationsIssued)
+        await self.handler(event)
+
+
 class FakeTeamPlayersDao:
     def __init__(self, player_ids: list[int]) -> None:
         self._players = [SimpleNamespace(player=SimpleNamespace(id=pid)) for pid in player_ids]
@@ -54,7 +67,9 @@ async def test_player_joined_persists_and_pushes_to_members() -> None:
     sender = FakePushSender()
     notification_dao = FakeNotificationDao()
     # after join the team has members {10 (existing), 42 (joined)}
-    notifier = WebTeamNotifier(notification_dao, FakeTeamPlayersDao([10, 42]), sender)
+    notifier = WebTeamNotifier(
+        NotificationsBus(notification_dao), FakeTeamPlayersDao([10, 42]), sender
+    )
     event = PlayerJoinedTeam(team=_team(), actor=_player(10, "cap"), invited=_player(42, "newbie"))
 
     await notifier.notify(event)
@@ -77,7 +92,9 @@ async def test_player_left_persists_to_remaining_members() -> None:
     sender = FakePushSender()
     notification_dao = FakeNotificationDao()
     # after leave only {10} remains; removed player 42 not in the list
-    notifier = WebTeamNotifier(notification_dao, FakeTeamPlayersDao([10]), sender)
+    notifier = WebTeamNotifier(
+        NotificationsBus(notification_dao), FakeTeamPlayersDao([10]), sender
+    )
     event = PlayerLeftTeam(team=_team(), actor=_player(10, "cap"), removed=_player(42, "gone"))
 
     await notifier.notify(event)
@@ -92,7 +109,9 @@ async def test_player_left_persists_to_remaining_members() -> None:
 async def test_captain_changed_persists_to_every_member() -> None:
     sender = FakePushSender()
     notification_dao = FakeNotificationDao()
-    notifier = WebTeamNotifier(notification_dao, FakeTeamPlayersDao([10, 42]), sender)
+    notifier = WebTeamNotifier(
+        NotificationsBus(notification_dao), FakeTeamPlayersDao([10, 42]), sender
+    )
     event = CaptainChanged(
         team=_team(),
         actor=_player(10, "cap"),
@@ -119,7 +138,7 @@ async def test_captain_changed_persists_to_every_member() -> None:
 async def test_no_recipients_no_calls() -> None:
     sender = FakePushSender()
     notification_dao = FakeNotificationDao()
-    notifier = WebTeamNotifier(notification_dao, FakeTeamPlayersDao([]), sender)
+    notifier = WebTeamNotifier(NotificationsBus(notification_dao), FakeTeamPlayersDao([]), sender)
     event = PlayerLeftTeam(team=_team(), actor=_player(10), removed=_player(42))
 
     await notifier.notify(event)
@@ -132,7 +151,9 @@ async def test_no_recipients_no_calls() -> None:
 @pytest.mark.asyncio
 async def test_team_pushes_keep_for_a_day() -> None:
     sender = FakePushSender()
-    notifier = WebTeamNotifier(FakeNotificationDao(), FakeTeamPlayersDao([10, 42]), sender)
+    notifier = WebTeamNotifier(
+        NotificationsBus(FakeNotificationDao()), FakeTeamPlayersDao([10, 42]), sender
+    )
     team = _team()
 
     for event in (
@@ -152,7 +173,9 @@ async def test_team_pushes_keep_for_a_day() -> None:
 @pytest.mark.asyncio
 async def test_team_news_is_not_worth_waking_a_sleeping_phone() -> None:
     sender = FakePushSender()
-    notifier = WebTeamNotifier(FakeNotificationDao(), FakeTeamPlayersDao([10]), sender)
+    notifier = WebTeamNotifier(
+        NotificationsBus(FakeNotificationDao()), FakeTeamPlayersDao([10]), sender
+    )
 
     await notifier.notify(PlayerJoinedTeam(team=_team(), actor=_player(10), invited=_player(42)))
 

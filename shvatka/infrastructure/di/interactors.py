@@ -62,9 +62,11 @@ from shvatka.core.games.org_interactors import (
     RemoveGameOrgInteractor,
 )
 from shvatka.core.games.release_interactors import (
+    ClearReleasePostInteractor,
     DeleteGameReleaseInteractor,
     GetGameReleaseInteractor,
     SaveGameReleaseInteractor,
+    SaveReleasePostInteractor,
 )
 from shvatka.core.interfaces.bus import Bus
 from shvatka.core.interfaces.clients.file_storage import FileGateway, FileStorage
@@ -94,6 +96,8 @@ from shvatka.core.notifications.adapters import (
     RequestStorage,
 )
 from shvatka.core.notifications.interactors import (
+    DisableExpiredPushSubscriptionsInteractor,
+    IssueNotificationsInteractor,
     ListNotificationsInteractor,
     MarkAllNotificationsReadInteractor,
     MarkNotificationsReadInteractor,
@@ -444,6 +448,8 @@ class GameReleaseProvider(Provider):
     get_release = provide(GetGameReleaseInteractor)
     save_release = provide(SaveGameReleaseInteractor)
     delete_release = provide(DeleteGameReleaseInteractor)
+    save_release_post = provide(SaveReleasePostInteractor)
+    clear_release_post = provide(ClearReleasePostInteractor)
 
 
 class WaiverProvider(Provider):
@@ -663,6 +669,8 @@ class NotificationProvider(Provider):
     unread_count = provide(UnreadCountInteractor)
     mark_read = provide(MarkNotificationsReadInteractor)
     mark_all_read = provide(MarkAllNotificationsReadInteractor)
+    issue_notifications = provide(IssueNotificationsInteractor)
+    disable_expired_push = provide(DisableExpiredPushSubscriptionsInteractor)
 
 
 class SeasonProvider(Provider):

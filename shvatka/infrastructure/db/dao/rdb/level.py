@@ -46,8 +46,8 @@ class LevelDao(BaseDAO[models.Level]):
         game: dto.Game,
         no_in_game: int,
     ) -> dto.GamedLevel:
-        assert level.name_id == scn.id
         row = await self._get_by_id(level.db_id)
+        row.name_id = scn.id
         row.scenario = scn
         row.game_id = game.id
         row.number_in_game = no_in_game

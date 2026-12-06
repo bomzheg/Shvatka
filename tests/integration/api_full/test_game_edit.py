@@ -1,3 +1,4 @@
+from copy import deepcopy
 from datetime import datetime, timedelta
 
 import pytest
@@ -566,3 +567,89 @@ async def test_keys_to_print_of_foreign_game_forbidden(
         cookies=auth_cookies(auth, harry),
     )
     assert resp.status_code == 403, resp.text
+
+
+def _with_level_ids(scenario: dict, *ids: str) -> dict:
+    renamed = deepcopy(scenario)
+    for level, id_ in zip(renamed["levels"], ids, strict=True):
+        level["id"] = id_
+    return renamed
+
+
+@pytest.mark.asyncio
+async def test_rename_level_keeps_its_row(
+    client: AsyncClient,
+    auth: AuthProperties,
+    author: dto.Player,
+    dao: HolderDao,
+    check_dao: HolderDao,
+    retort: Retort,
+):
+    game = await create_game(author=author, name="draft to rename level", dao=GameCreatorImpl(dao))
+    cookies = auth_cookies(auth, author)
+    resp = await client.put(f"/games/my/{game.id}/scenario", json=SNAKE_SCENARIO, cookies=cookies)
+    assert resp.status_code == 200, resp.text
+    before = {
+        lvl.name_id: lvl.db_id for lvl in retort.load(resp.json(), responses.FullGame).levels
+    }
+
+    scenario = _with_level_ids(SNAKE_SCENARIO, "first", "finale")
+    scenario["__changes__"] = {"level_rename": [{"old": "second", "new": "finale"}]}
+    resp = await client.put(f"/games/my/{game.id}/scenario", json=scenario, cookies=cookies)
+    assert resp.status_code == 200, resp.text
+
+    after = {lvl.name_id: lvl.db_id for lvl in retort.load(resp.json(), responses.FullGame).levels}
+    assert after == {"first": before["first"], "finale": before["second"]}
+    assert await check_dao.level.count() == 2
+
+
+@pytest.mark.asyncio
+async def test_swap_level_names(
+    client: AsyncClient,
+    auth: AuthProperties,
+    author: dto.Player,
+    dao: HolderDao,
+    check_dao: HolderDao,
+    retort: Retort,
+):
+    game = await create_game(author=author, name="draft to swap levels", dao=GameCreatorImpl(dao))
+    cookies = auth_cookies(auth, author)
+    resp = await client.put(f"/games/my/{game.id}/scenario", json=SNAKE_SCENARIO, cookies=cookies)
+    assert resp.status_code == 200, resp.text
+    before = {
+        lvl.name_id: lvl.db_id for lvl in retort.load(resp.json(), responses.FullGame).levels
+    }
+
+    scenario = _with_level_ids(SNAKE_SCENARIO, "second", "first")
+    scenario["__changes__"] = {
+        "level_rename": [{"old": "first", "new": "second"}, {"old": "second", "new": "first"}]
+    }
+    resp = await client.put(f"/games/my/{game.id}/scenario", json=scenario, cookies=cookies)
+    assert resp.status_code == 200, resp.text
+
+    levels = retort.load(resp.json(), responses.FullGame).levels
+    assert [(lvl.name_id, lvl.db_id) for lvl in levels] == [
+        ("second", before["first"]),
+        ("first", before["second"]),
+    ]
+    assert await check_dao.level.count() == 2
+
+
+@pytest.mark.asyncio
+async def test_rename_of_unknown_level_refused(
+    client: AsyncClient,
+    auth: AuthProperties,
+    author: dto.Player,
+    dao: HolderDao,
+    check_dao: HolderDao,
+):
+    game = await create_game(author=author, name="draft bad rename", dao=GameCreatorImpl(dao))
+    cookies = auth_cookies(auth, author)
+    resp = await client.put(f"/games/my/{game.id}/scenario", json=SNAKE_SCENARIO, cookies=cookies)
+    assert resp.status_code == 200, resp.text
+
+    scenario = _with_level_ids(SNAKE_SCENARIO, "first", "finale")
+    scenario["__changes__"] = {"level_rename": [{"old": "missing", "new": "finale"}]}
+    resp = await client.put(f"/games/my/{game.id}/scenario", json=scenario, cookies=cookies)
+    assert resp.status_code >= 400
+    assert await check_dao.level.count() == 2

@@ -1,16 +1,19 @@
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import BinaryIO, Literal
 
 from shvatka.core.models import enums
-from shvatka.core.models.dto import hints
+from shvatka.core.models.dto import action, hints
 from shvatka.core.models.dto.export_stat import GameStat
 from shvatka.core.utils import exceptions
 
-from .level import LevelScenario
+from .game_conditions import GameConditions
+from .level import LevelScenario, check_all_files_in_hints_saved
 from .level import check_all_files_saved as check_all_in_level_saved
+
+GAME_CONDITIONS_KEY = "game_conditions"
 
 
 @dataclass
@@ -18,6 +21,7 @@ class GameScenario:
     name: str
     levels: list[LevelScenario]
     __model_version__: Literal[1]
+    game_conditions: GameConditions = field(default_factory=GameConditions, kw_only=True)
 
     def __post_init__(self) -> None:
         levels_ids = {level.id for level in self.levels}
@@ -38,6 +42,7 @@ class GameScenario:
                         f"but there is not any level with such id. "
                         f"Existed levels is {levels_ids}"
                     )
+        check_no_keys_overlap(self.levels, self.game_conditions)
 
 
 @dataclass
@@ -86,3 +91,31 @@ class RawGameScenario:
 def check_all_files_saved(game: GameScenario, guids: set[str]):
     for level in game.levels:
         check_all_in_level_saved(level, guids)
+    check_all_files_in_hints_saved(game.game_conditions.get_hints(), guids)
+
+
+def get_level_keys(level: LevelScenario) -> set[action.SHKey]:
+    return {
+        key
+        for condition in level.conditions
+        if isinstance(condition, action.KeyCondition)
+        for key in condition.get_keys()
+    }
+
+
+def check_no_keys_overlap(
+    levels: Sequence[LevelScenario], game_conditions: GameConditions
+) -> None:
+    # a key the level knows is always the level's, so a game-wide copy of it would
+    # silently never work: an author gets an error instead (SHEP-0020)
+    game_keys = game_conditions.get_keys()
+    if not game_keys:
+        return
+    for level in levels:
+        if overlap := game_keys.intersection(get_level_keys(level)):
+            raise exceptions.GameConditionsError(
+                text=f"level {level.id} has keys which are game-wide keys too",
+                notify_user=f"Уровень {level.id} содержит ключи, которые уже есть "
+                "среди бонусных ключей игры",
+                confidential=f"{overlap}",
+            )

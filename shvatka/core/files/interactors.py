@@ -27,7 +27,12 @@ class CollectFileGarbageInteractor:
 
     async def __call__(self, identity: IdentityProvider, dry_run: bool = False) -> FileGarbage:
         admin = await identity.get_superuser()
-        release_guids = await self.dao.get_release_guids()
+        # files a game holds outside of its levels: the release and game-wide keys
+        release_guids = {
+            game_id: set(guids) for game_id, guids in (await self.dao.get_release_guids()).items()
+        }
+        for game_id, guids in (await self.dao.get_game_conditions_guids()).items():
+            release_guids.setdefault(game_id, set()).update(guids)
 
         garbage_links = await self._find_unused_links(release_guids)
         link_ids = [link.id for link in garbage_links]

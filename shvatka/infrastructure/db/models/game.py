@@ -25,7 +25,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from shvatka.common.factory import REQUIRED_GAME_RECIPES
 from shvatka.core.models import dto
-from shvatka.core.models.dto import hints
+from shvatka.core.models.dto import hints, scn
 from shvatka.core.models.enums.game_status import GameStatus
 from shvatka.infrastructure.db.models import Base
 
@@ -92,6 +92,30 @@ class ReleaseBannerField(TypeDecorator):
             raise
 
 
+class GameConditionsField(TypeDecorator):
+    impl = JSONB
+    cache_ok = True
+    retort = _RELEASE_RETORT
+
+    def process_bind_param(self, value: scn.GameConditions | None, dialect: Dialect):
+        if not value:
+            return None
+        try:
+            return self.retort.dump(value, scn.GameConditions)
+        except Exception as e:
+            logger.exception("can't dump game conditions", exc_info=e)
+            raise
+
+    def process_result_value(self, value: Any, dialect: Dialect) -> scn.GameConditions:
+        if value is None:
+            return scn.GameConditions()
+        try:
+            return self.retort.load(value, scn.GameConditions)
+        except Exception as e:
+            logger.exception("can't load game conditions from %s", value, exc_info=e)
+            raise
+
+
 class Game(Base):
     __tablename__ = "games"
     __mapper_args__ = {"eager_defaults": True}
@@ -147,6 +171,8 @@ class Game(Base):
     )
     release_post: Mapped[list[dict[str, int]] | None] = mapped_column(JSONB, nullable=True)
     """Messages the bot posted the release as. Never part of `to_dto` — see `GameDao`."""
+    game_conditions: Mapped[scn.GameConditions] = mapped_column(GameConditionsField, nullable=True)
+    """Game-wide bonus keys (SHEP-0020). Read through `GameDao.get_game_conditions`."""
     scenario_version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default="1"
     )

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from shvatka.core.models import dto
-from shvatka.core.models.dto import hints
+from shvatka.core.models.dto import hints, scn
 from shvatka.core.models.dto.scn.game import GameScenario
 from shvatka.core.models.enums import GameStatus
 from shvatka.core.models.enums.game_status import ACTIVE_STATUSES
@@ -335,6 +335,32 @@ class GameDao(BaseDAO[models.Game]):
             )
             if release_guids := set(release.get_guids()):
                 guids[row.id] = release_guids
+        return guids
+
+    async def get_game_conditions(self, game_id: int) -> scn.GameConditions:
+        # only the column, for the same reason as in `get_release`
+        result = await self.session.execute(
+            select(models.Game.game_conditions).where(models.Game.id == game_id)
+        )
+        return result.scalar_one()
+
+    async def set_game_conditions(self, game_id: int, conditions: scn.GameConditions) -> None:
+        await self.session.execute(
+            update(models.Game)
+            .where(models.Game.id == game_id)
+            .values(game_conditions=conditions or None)
+        )
+
+    async def get_game_conditions_guids(self) -> dict[int, set[str]]:
+        result = await self.session.execute(
+            select(models.Game.id, models.Game.game_conditions).where(
+                models.Game.game_conditions.isnot(None)
+            )
+        )
+        guids = {}
+        for row in result:
+            if conditions_guids := set(row.game_conditions.get_guids()):
+                guids[row.id] = conditions_guids
         return guids
 
     async def save_release(

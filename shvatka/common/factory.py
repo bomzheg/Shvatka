@@ -66,6 +66,10 @@ REQUIRED_GAME_RECIPES = [
     ConcreteProxy(
         scn.Conditions, list[action.AnyCondition]
     ),  # internal class, can be broken in next adaptix version
+    loader(scn.GameConditions, lambda x: scn.GameConditions(x), Chain.LAST),
+    ConcreteProxy(
+        scn.GameConditions, list[action.KeyEffectsCondition]
+    ),  # internal class, can be broken in next adaptix version
 ]
 
 VALIDATION_GAME_RECIPES = [

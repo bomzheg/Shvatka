@@ -5,7 +5,7 @@ from datetime import datetime
 from shvatka.core.interfaces.dal.game_play import GamePlayerDao, GamePreparer
 from shvatka.core.interfaces.dal.level_times import GameStarter
 from shvatka.core.models import dto, enums
-from shvatka.core.models.dto import action
+from shvatka.core.models.dto import action, scn
 from shvatka.infrastructure.db.dao.holder import HolderDao
 
 
@@ -92,6 +92,12 @@ class GamePlayerDaoImpl(GamePlayerDao):
         team: dto.Team,
     ) -> set[str]:
         return await self.dao.key_time.get_correct_typed_keys(level_time, game, team)
+
+    async def get_game_conditions(self, game: dto.Game) -> scn.GameConditions:
+        return await self.dao.game.get_game_conditions(game.id)
+
+    async def get_typed_game_bonus_keys(self, game: dto.Game, team: dto.Team) -> set[str]:
+        return await self.dao.key_time.get_typed_game_bonus_keys(game, team)
 
     async def save_key(
         self,

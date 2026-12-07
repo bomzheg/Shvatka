@@ -23,7 +23,11 @@ from shvatka.core.rules.game import check_admin_can_manage_game, check_can_purge
 from shvatka.core.services.game import check_no_other_game_active, complete_game
 from shvatka.core.services.level import save_game_levels
 from shvatka.core.services.scenario.files import save_file
-from shvatka.core.services.scenario.game_ops import parse_uploaded_game, split_changes
+from shvatka.core.services.scenario.game_ops import (
+    parse_uploaded_game,
+    save_game_conditions,
+    split_changes,
+)
 from shvatka.core.utils.datetime_utils import tz_utc
 from shvatka.core.utils.exceptions import (
     CantEditGame,
@@ -82,6 +86,7 @@ class AdminUpdateGameScenarioInteractor:
                 )
             await self.dao.rename_game(game, game_scn.name)
             game.name = game_scn.name
+        await save_game_conditions(game, document, game_scn, self.dao)
         # the same as an author's save, matched by (game, name_id). The dao does not run
         # the editability guard, so a completed game can be edited without faking its status.
         levels = await save_game_levels(author, game, game_scn.levels, self.dao, changes)

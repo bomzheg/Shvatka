@@ -5,7 +5,7 @@
 |===
 | SHEP | 0020
 | Title | Game-wide bonus keys
-| Status | `Draft`
+| Status | `Partially implemented`
 | Created | 2026-12-07
 | Updated | 2026-12-07
 | Related | issue #424, SHEP-0004
@@ -205,7 +205,7 @@ lands, `game_conditions` can be set through scenario upload (zip/JSON).
   migration, export/import, `KeyType.game_bonus`, the second step in
   `KeyProcessor.submit_key` with game-scoped state. Unit tests for the domain
   rules, integration tests for submission.
-| ⏳ not started
+| ✅ done
 
 | 2
 | Results: "game bonus" column in the results table and in the API game
@@ -223,7 +223,28 @@ lands, `game_conditions` can be set through scenario upload (zip/JSON).
 
 == Deviations from the plan
 
-None yet.
+* Phase 1: the conditions are a `GameConditions` sequence (like a level's
+  `Conditions`), not a bare list, so the checks and the key lookup live in one
+  place. Its errors are `GameConditionsError`, shown to the author in Russian.
+* Phase 1: a scenario document *without* the `game_conditions` key keeps the
+  game's stored ones instead of clearing them; an empty list clears them. The
+  web editor builds the whole document from its form and knows nothing about
+  game keys until phase 4, so every save from it would otherwise wipe them.
+  The levels of such a document are still checked against the kept keys. All
+  three save paths (zip, `PUT /games/my/{id}/scenario`, admin edit) share this
+  in `save_game_conditions`.
+* Phase 1: hint files of game keys are linked to the game (`game_files`), and
+  both the file deletion and the garbage collector treat them as used, the way
+  they treat the release.
+* Phase 1: the game conditions are not part of `FullGame`. `KeyProcessor` reads
+  them only after the level calls a key wrong, so a correct level key costs no
+  extra query.
+* Until phase 3, a single level edited in the bot is not checked against the
+  game keys. The checking order keeps that harmless: the level's key wins and
+  the game key with the same text never fires.
+* Until phase 2, a game key's bonus shows up in the results under the level it
+  was typed on, and the web key log shows the new `game_bonus` type with the
+  "unknown" icon.
 
 == Open questions
 

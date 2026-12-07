@@ -8,7 +8,7 @@ from shvatka.core.interfaces.dal.organizer import GameOrgsGetter
 from shvatka.core.interfaces.dal.team import TeamByIdGetter
 from shvatka.core.interfaces.dal.waiver import WaiverChecker
 from shvatka.core.models import dto, enums
-from shvatka.core.models.dto import action
+from shvatka.core.models.dto import action, scn
 
 
 class GamePreparer(GameOrgsGetter, Protocol):
@@ -46,6 +46,12 @@ class GamePlayerDao(
         game: dto.Game,
         team: dto.Team,
     ) -> set[str]:
+        raise NotImplementedError
+
+    async def get_game_conditions(self, game: dto.Game) -> scn.GameConditions:
+        raise NotImplementedError
+
+    async def get_typed_game_bonus_keys(self, game: dto.Game, team: dto.Team) -> set[str]:
         raise NotImplementedError
 
     async def save_key(

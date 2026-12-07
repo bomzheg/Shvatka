@@ -12,6 +12,9 @@ class ReleaseGuidsGetter(Protocol):
 
 
 class FileGarbageCollectorDao(Committer, ReleaseGuidsGetter, Protocol):
+    async def get_game_conditions_guids(self) -> dict[int, set[str]]:
+        raise NotImplementedError
+
     async def get_unused_game_file_links(self) -> list[GameFileLink]:
         raise NotImplementedError
 

@@ -186,6 +186,10 @@ class GameError(SHError):
     notify_user = "Ошибка связанная с игрой"
 
 
+class GameConditionsError(GameError):
+    notify_user = "Ошибка в бонусных ключах игры"
+
+
 class GameHasAnotherAuthor(GameError):
     notify_user = "У этой игры другой автор"
 

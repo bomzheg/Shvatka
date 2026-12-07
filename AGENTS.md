@@ -152,7 +152,7 @@ a Postgres advisory transaction lock (`pg_advisory_xact_lock`) through a dao
 method at the start of the interactor, and let its commit release it. An
 `asyncio.Lock` released before the commit lets the next request read the state
 from before this one's write (issue #421). A game's key or timer starts with
-`dao.lock_team_progress(team, game)`. See SHEP-0020.
+`dao.lock_team_progress(team, game)`. See SHEP-0021.
 
 ## Use the providers (`IdentityProvider` / `CurrentGameProvider`)
 

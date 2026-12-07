@@ -107,7 +107,11 @@ came out of it*.
 | Event bus: routers and a scope per event
 | Accepted, implemented
 
-| xref:shep-0020-game-progress-locks.adoc[SHEP-0020]
+| xref:shep-0020-game-wide-bonus-keys.adoc[SHEP-0020]
+| Game-wide bonus keys
+| Draft
+
+| xref:shep-0021-game-progress-locks.adoc[SHEP-0021]
 | Game progress is serialized by the transaction
 | Accepted, implemented
 |===

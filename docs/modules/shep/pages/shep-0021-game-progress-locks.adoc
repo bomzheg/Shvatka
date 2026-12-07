@@ -1,9 +1,9 @@
-= SHEP-0020 — Game progress is serialized by the transaction
-:navtitle: SHEP-0020 Game progress locks
+= SHEP-0021 — Game progress is serialized by the transaction
+:navtitle: SHEP-0021 Game progress locks
 
 [cols="1,4"]
 |===
-| SHEP | 0020
+| SHEP | 0021
 | Title | Game progress is serialized by the transaction
 | Status | `Accepted, implemented`
 | Created | 2026-12-07

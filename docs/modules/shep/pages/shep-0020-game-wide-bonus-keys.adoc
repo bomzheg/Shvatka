@@ -150,6 +150,19 @@ A team that has finished the game can't submit game-wide keys. Key input
 closes at the finish as it does today, and the game-wide path stays behind
 the same gate. There is no "found it on the way to the finish" exception.
 
+=== Not before the first level opens
+
+A game-wide key can't be submitted before the team's first level opens, for
+example during a false start (SHEP-0013). There is no `level_time` yet to save
+the key and its event under, and the game has not started for the team.
+
+=== No level ranges
+
+A game-wide key works on every level. An author can't limit it to a range of
+levels ("from level 3 to level 7"). It is not needed for issue #424; if it is
+asked for later, it can be an optional field on the condition without changing
+this design.
+
 === Not visible to teams
 
 Teams don't see how many game-wide keys exist or how many they have found.
@@ -214,9 +227,4 @@ None yet.
 
 == Open questions
 
-* Should game-wide keys work before the first level is opened (e.g. during a
-  false start, SHEP-0013)? The default is no: there is no `level_time` to save
-  them under.
-* Should the author be able to limit a game-wide key to a range of levels
-  ("from level 3 to level 7")? Not needed for issue #424; it can be added later
-  as an optional field on the condition without changing this design.
+None.

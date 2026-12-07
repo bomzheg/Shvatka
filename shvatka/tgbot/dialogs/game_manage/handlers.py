@@ -163,6 +163,7 @@ async def rename_game_handler(
     game_ = await get_game(dialog_manager.dialog_data["my_game_id"], dao=dao.game)
     assert m.text
     await rename_game(player, game_, m.text.strip(), dao.game)
+    await dao.commit()
 
 
 @inject

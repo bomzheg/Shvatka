@@ -32,6 +32,7 @@ async def test_get_voted_list(
     dishka_request: AsyncContainer,
 ):
     await start_waivers(game, author, dao.game)
+    await dao.commit()
 
     await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
     waiver_vote_adder = await dishka_request.get(WaiverVoteAdder)

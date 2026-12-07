@@ -122,6 +122,17 @@ message id must never reach a core entity: store it in its own column or table,
 read/write it through dao methods returning plain values, and keep it out of
 `to_dto` (see `action_requests.bot_messages`, `games.release_post`).
 
+### Only an interactor commits
+
+An interactor owns its transaction: it calls `commit()` once, after every write
+of the use case and before anything is shown or sent. **Service functions and
+domain services never commit** — they write and return, and the interactor
+finishes the job. A legacy handler with no interactor of its own commits right
+after the service it calls. A write that only exists because of how a result
+was delivered (message ids of a post, a dead push subscription) is not the use
+case's: submit an `Event` to the `Bus` and let an interactor of its own commit
+it. See SHEP-0018.
+
 ## Use the providers (`IdentityProvider` / `CurrentGameProvider`)
 
 Resolve "who is acting" and "what game is active" through these Protocols

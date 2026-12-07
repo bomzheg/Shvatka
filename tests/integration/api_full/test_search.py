@@ -16,6 +16,7 @@ async def test_search_levels_by_hint_text(
     finished_game: dto.FullGame, dao: HolderDao, client: AsyncClient
 ):
     await complete_game(finished_game, dao)
+    await dao.commit()
     resp = await client.get("/search", params={"query": "загадка"})
     assert resp.is_success
     content = resp.json()["content"]
@@ -43,6 +44,7 @@ async def test_search_levels_by_name_id(
     finished_game: dto.FullGame, dao: HolderDao, client: AsyncClient
 ):
     await complete_game(finished_game, dao)
+    await dao.commit()
     resp = await client.get("/search", params={"query": "first", "players": False})
     assert resp.is_success
     content = resp.json()["content"]
@@ -57,6 +59,7 @@ async def test_search_game_by_name(
     finished_game: dto.FullGame, dao: HolderDao, client: AsyncClient
 ):
     await complete_game(finished_game, dao)
+    await dao.commit()
     resp = await client.get("/search", params={"query": "new game"})
     assert resp.is_success
     content = resp.json()["content"]
@@ -107,6 +110,7 @@ async def test_search_player_by_tg_name(harry: dto.Player, client: AsyncClient):
 @pytest.mark.asyncio
 async def test_search_filters(finished_game: dto.FullGame, dao: HolderDao, client: AsyncClient):
     await complete_game(finished_game, dao)
+    await dao.commit()
     resp = await client.get("/search", params={"query": "загадка", "levels": False})
     assert resp.is_success
     assert resp.json()["content"] == []

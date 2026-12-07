@@ -23,6 +23,7 @@ async def test_upsert_game_fills_level_and_game_files(
     file_gateway: FileGateway,
 ):
     game = await upsert_game(complex_scn, author, GameUpserterImpl(dao), retort, file_gateway)
+    await dao.commit()
     (file_id,) = await check_dao.file_info.get_ids_by_guids([GUID])
 
     first, second = game.levels[0], game.levels[1]
@@ -43,6 +44,7 @@ async def test_removing_file_syncs_level_files_but_keeps_game_files(
     file_gateway: FileGateway,
 ):
     game = await upsert_game(complex_scn, author, GameUpserterImpl(dao), retort, file_gateway)
+    await dao.commit()
     (file_id,) = await check_dao.file_info.get_ids_by_guids([GUID])
     first = game.levels[0]
     assert await check_dao.level_file.get_file_ids(first.db_id) == {file_id}
@@ -58,6 +60,7 @@ async def test_removing_file_syncs_level_files_but_keeps_game_files(
         retort,
         file_gateway,
     )
+    await dao.commit()
 
     # the level no longer references the file, so level_files is synced empty ...
     assert await check_dao.level_file.get_file_ids(first.db_id) == set()

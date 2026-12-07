@@ -97,10 +97,12 @@ async def test_flip_permission(
     assert not getattr(org, permission.name)
 
     await flip_permission(author, org, permission, dao.organizer)
+    await dao.commit()
     org = await check_dao.organizer.get_by_id(org.id)
     assert getattr(org, permission.name)
 
     await flip_permission(author, org, permission, dao.organizer)
+    await dao.commit()
     org = await check_dao.organizer.get_by_id(org.id)
     assert not getattr(org, permission.name)
 
@@ -118,9 +120,11 @@ async def test_flip_deleted(
     assert not org.deleted
 
     await flip_deleted(author, org, dao.organizer)
+    await dao.commit()
     org = await check_dao.organizer.get_by_id(org.id)
     assert org.deleted
 
     await flip_deleted(author, org, dao.organizer)
+    await dao.commit()
     org = await check_dao.organizer.get_by_id(org.id)
     assert not org.deleted

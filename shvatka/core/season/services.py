@@ -64,23 +64,27 @@ class LinkedSlotSync:
     `PlanGameStartInteractor` applies this after a successful re-plan. It is a
     service rather than an interactor precisely so that interactor can depend
     on it: the schedule follows the game, never the other way round.
+
+    It never commits: the move shares the re-plan's transaction. The year it
+    returns is the season whose pin `announce_update` refreshes after the
+    interactor's commit; `None` means nothing moved.
     """
 
     dao: SeasonScheduleDao
     changes: ScheduleChangeLog
 
-    async def __call__(self, game: dto.Game, actor: dto.Player) -> None:
+    async def __call__(self, game: dto.Game, actor: dto.Player) -> int | None:
         if game.start_at is None:
-            return
+            return None
         slot = await self.dao.get_slot_by_game(game.id)
         if slot is None:
-            return
+            return None
         started = game.start_at.astimezone(tz_game).date()
         if started == slot.slot_date:
-            return
+            return None
         season = await self.dao.get_season_by_id(slot.season_id)
         if season is None:
-            return
+            return None
         previous = slot.slot_date
         await self.dao.move_slot(slot.id, started)
         await self.changes.record(
@@ -95,5 +99,8 @@ class LinkedSlotSync:
                 "reason": "game_rescheduled",
             },
         )
-        await self.dao.commit()
-        await self.changes.announce_update(season.year)
+        return season.year
+
+    async def announce_update(self, year: int | None) -> None:
+        if year is not None:
+            await self.changes.announce_update(year)

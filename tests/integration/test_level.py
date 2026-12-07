@@ -70,6 +70,7 @@ async def test_free_level_may_reuse_name_of_game_level(
     file_gateway: FileGateway,
 ):
     game = await upsert_game(simple_scn, author, GameUpserterImpl(dao), retort, file_gateway)
+    await dao.commit()
     free = await create_free_level(load_level(simple_scn.scn["levels"][0], retort), author, dao)
 
     assert free.name_id == game.levels[0].name_id
@@ -87,6 +88,7 @@ async def test_two_games_reuse_level_names(
     file_gateway: FileGateway,
 ):
     first = await upsert_game(simple_scn, author, GameUpserterImpl(dao), retort, file_gateway)
+    await dao.commit()
     second = await upsert_game(
         renamed_game(simple_scn, "Another game"),
         author,
@@ -94,6 +96,7 @@ async def test_two_games_reuse_level_names(
         retort,
         file_gateway,
     )
+    await dao.commit()
 
     assert first.id != second.id
     assert [lvl.name_id for lvl in first.levels] == [lvl.name_id for lvl in second.levels]
@@ -119,6 +122,7 @@ async def test_reupload_keeps_rows_and_does_not_adopt_free_level(
     file_gateway: FileGateway,
 ):
     game = await upsert_game(simple_scn, author, GameUpserterImpl(dao), retort, file_gateway)
+    await dao.commit()
     first_ids = [lvl.db_id for lvl in game.levels]
 
     # drop "second": it becomes free; a re-upload with it back must not adopt that free row
@@ -131,11 +135,13 @@ async def test_reupload_keeps_rows_and_does_not_adopt_free_level(
         retort,
         file_gateway,
     )
+    await dao.commit()
     assert [lvl.db_id for lvl in game.levels] == first_ids[:1]
     dropped = await check_dao.level.get_by_id(first_ids[1])
     assert dropped.game_id is None
 
     game = await upsert_game(simple_scn, author, GameUpserterImpl(dao), retort, file_gateway)
+    await dao.commit()
     assert game.levels[0].db_id == first_ids[0]
     assert game.levels[1].db_id != first_ids[1]
     assert (await check_dao.level.get_by_id(first_ids[1])).game_id is None
@@ -151,6 +157,7 @@ async def test_add_level_refuses_name_taken_in_game(
     file_gateway: FileGateway,
 ):
     game = await upsert_game(simple_scn, author, GameUpserterImpl(dao), retort, file_gateway)
+    await dao.commit()
     free = await create_free_level(load_level(simple_scn.scn["levels"][0], retort), author, dao)
 
     with pytest.raises(LevelNameTaken):

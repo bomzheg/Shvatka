@@ -188,6 +188,7 @@ async def test_game_file_uploaded_not_referenced(
     # a file uploaded for the game but never referenced by a hint must still be
     # readable by the author (authorization is based on game_files, not scenario).
     game = await create_game(author=author, name="game with unref file", dao=GameCreatorImpl(dao))
+    await dao.commit()
     cookies = {"Authorization": "Bearer " + auth.create_user_token(author).access_token}
     up = await client.post(
         f"/cdn/games/{game.id}/files",
@@ -213,6 +214,7 @@ async def test_game_file_view_scenario_org(
     org = await dao.organizer.add_new(game, harry)
     await dao.commit()
     await flip_permission(game.author, org, OrgPermission.view_scenario, dao.organizer)
+    await dao.commit()
     resp = await client.get(
         f"/cdn/games/{game.id}/files/{GUID}",
         cookies={"Authorization": "Bearer " + token.access_token},

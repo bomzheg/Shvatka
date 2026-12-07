@@ -50,6 +50,7 @@ async def test_gc_dry_run_changes_nothing(
     check_dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft for gc dry run", dao=GameCreatorImpl(dao))
+    await dao.commit()
     guid = await upload(client, game.id, author_cookies(auth, author))
     (file_id,) = await check_dao.file_info.get_ids_by_guids([guid])
 
@@ -77,6 +78,7 @@ async def test_gc_deletes_unused_link_and_meta(
     local_storage: LocalFileStorage,
 ):
     game = await create_game(author=author, name="draft for gc", dao=GameCreatorImpl(dao))
+    await dao.commit()
     guid = await upload(client, game.id, author_cookies(auth, author))
     (file_id,) = await check_dao.file_info.get_ids_by_guids([guid])
     meta = await check_dao.file_info.get_by_guid(guid)
@@ -135,6 +137,7 @@ async def test_gc_keeps_files_the_release_uses(
     local_storage: LocalFileStorage,
 ):
     game = await create_game(author=author, name="draft with a banner", dao=GameCreatorImpl(dao))
+    await dao.commit()
     author_auth = author_cookies(auth, author)
     guid = await upload(client, game.id, author_auth)
     (file_id,) = await check_dao.file_info.get_ids_by_guids([guid])

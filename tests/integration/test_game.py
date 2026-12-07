@@ -29,6 +29,7 @@ async def test_game_simple(
     file_gateway: FileGateway,
 ):
     game = await upsert_game(three_lvl_scn, author, GameUpserterImpl(dao), retort, file_gateway)
+    await dao.commit()
 
     assert await dao.game.count() == 1
     assert await dao.level.count() == 3
@@ -54,6 +55,7 @@ async def test_game_simple(
         retort,
         file_gateway,
     )
+    await dao.commit()
 
     assert await dao.game.count() == 1
     assert await dao.level.count() == 3
@@ -78,6 +80,7 @@ async def test_game_simple(
         retort,
         file_gateway,
     )
+    await dao.commit()
 
     assert await dao.game.count() == 1
     assert await dao.organizer.get_orgs_count(game) == 1
@@ -96,6 +99,7 @@ async def test_game_simple(
     assert game.id == gotten_games[0].id
 
     await start_waivers(game, author, dao.game)
+    await dao.commit()
     active_game = await CurrentGameProviderImpl(dao=dao.game, waiver_dao=dao.waiver).get_game()
     assert GameStatus.getting_waivers == active_game.status
     assert active_game.id == game.id
@@ -112,6 +116,7 @@ async def test_game_get_full(
     game_expected = await upsert_game(
         simple_scn, author, GameUpserterImpl(dao), retort, file_gateway
     )
+    await dao.commit()
     game_actual = await dao.game.get_full(game_expected.id)
     assert game_expected == game_actual
 
@@ -127,6 +132,7 @@ async def test_game_get_preview(
     game_expected = await upsert_game(
         simple_scn, author, GameUpserterImpl(dao), retort, file_gateway
     )
+    await dao.commit()
     game_actual = await dao.game.get_preview(game_expected.id)
     assert len(game_expected.levels) == game_actual.levels_count
     assert game_expected.id == game_actual.id
@@ -140,6 +146,7 @@ async def test_set_game_completed(
     finished_game: dto.FullGame, dao: HolderDao, check_dao: HolderDao
 ):
     await complete_game(game=finished_game, dao=dao.game)
+    await dao.commit()
     game = await check_dao.game.get_by_id(finished_game.id, finished_game.author)
     assert game.is_complete()
     db_game = await check_dao.game._get_by_id(finished_game.id)

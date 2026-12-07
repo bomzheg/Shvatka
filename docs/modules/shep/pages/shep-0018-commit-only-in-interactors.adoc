@@ -1,0 +1,126 @@
+= SHEP-0018 — Commit only in interactors
+:navtitle: SHEP-0018 Commit only in interactors
+
+[cols="1,4"]
+|===
+| SHEP | 0018
+| Title | Commit only in interactors
+| Status | `Accepted, partially implemented`
+| Created | 2026-12-06
+| Updated | 2026-12-06
+| Related | issue #426
+|===
+
+== Summary
+
+A transaction belongs to the use case, so only an interactor calls `commit()`.
+Service functions and domain services change the session and return; the
+interactor that called them decides when the work is done. A write that is not
+part of the use case itself (a bot remembering the id of a message it sent, a
+push subscription the push service rejected) is published as an event and
+committed by an interactor of its own.
+
+== Context
+
+The old service functions in `core/services/` each end with
+`await dao.commit()`. That was harmless while each handler called exactly one
+of them, but interactors compose: `PlanGameStartInteractor` called
+`plain_start` (commit), wrote the game log, then `LinkedSlotSync` (a second
+commit). If the slot move failed, the game was already re-planned and the
+schedule silently lagged behind it. The same shape repeats elsewhere:
+
+* `ChangeGameStatusInteractor` relies on `start_waivers` / `complete_game` to
+  commit for it.
+* `AcceptAuthorRequestInteractor` and friends in
+  `core/notifications/request_interactors.py` resolve the request, write a
+  notification and then call `promote` / `merge_teams` / `merge_players`,
+  with a comment that the service "commits, taking the resolution and
+  notification along". The transaction boundary is a side effect of a helper.
+* `GameBotReleasePublisher` (a view) commits the ids of the messages it
+  posted, inside the interactor that published the release.
+
+Nobody reading the interactor can see where its transaction ends.
+
+== Decision
+
+=== Who commits
+
+* An *interactor* (`core/<area>/*interactors.py`) owns its transaction: it
+  commits once, after every write of the use case, and before anything is
+  shown or sent (SHEP-0009 already does this for the game view).
+* A *service function* or *domain service* (`core/services/*`,
+  `core/players/player.py`, `core/season/services.py`, ...) never commits.
+  It returns whatever the caller needs to finish the job after the commit
+  (`LinkedSlotSync` returns the season whose pin has to be refreshed).
+* A *legacy caller* that has no interactor yet (a bot handler, the crawler, a
+  test) calls `dao.commit()` itself right after the service. That keeps its
+  behaviour unchanged and makes it visible; moving it to an interactor is a
+  separate change.
+
+=== Infrastructure writes
+
+Some writes exist only because of how a result was delivered: message ids of
+a release post, a notification row for a web user, a dead push subscription.
+They are not part of the use case and must not decide whether it succeeds.
+The view/sender does not commit: it submits an `Event` to the `Bus`
+(`core/interfaces/bus.py`), and an interactor dedicated to that event does
+the write and commits it. `OneTimeTokenUsed` and `ActionRequestResolved` are
+the existing examples.
+
+=== Scope of the migration
+
+Only flows that already enter through an interactor are migrated. A service
+whose callers are all legacy handlers keeps its commit for now (`add_level`,
+`agree_to_be_org`, `start_game` from the scheduler, ...). When such a flow
+gets an interactor, the commit moves with it.
+
+=== Alternatives
+
+* *Unit of work committed by middleware / a dishka finalizer.* Hides the
+  boundary even further, and the game view needs to show after the commit
+  inside the same request. Rejected.
+* *A `commit: bool = True` parameter on services.* Two behaviours per
+  function, and the default is the wrong one. Rejected.
+
+== Consequences
+
+* A use case is atomic: a failure in any step rolls back all of it.
+* Every legacy caller of a migrated service grows one `commit()` line,
+  including tests that assert through `check_dao`.
+* A view that writes to the db needs an event and a handler instead of a
+  one-line commit.
+
+== Phases and status
+
+[cols="1,4,2",options="header"]
+|===
+| Phase | Content | Status
+
+| 1
+| Games: `services/game.py` (`create_game`, `upsert_game`,
+  `update_game_scenario`, `rename_game`, `start_waivers`, `plain_start`,
+  `cancel_planed_start`, `complete_game`), `services/organizers.py`
+  (`flip_permission`, `flip_deleted`), `LinkedSlotSync`.
+| ✅ done
+
+| 2
+| Teams and players: `services/team.py` (`change_captain`, `merge_teams`),
+  `players/player.py` (`join_team`, `leave`, `superuser_force_*`,
+  `merge_players`, `promote`, `set_player_username`).
+| ⏳ not started
+
+| 3
+| Waivers (`replace_team_waivers`) and infrastructure writes reached from
+  interactors become bus events: release post ids
+  (`GameBotReleasePublisher`), web notifications, dead push subscriptions.
+| ⏳ not started
+|===
+
+== Deviations from the plan
+
+None yet.
+
+== Open questions
+
+* Should the remaining legacy-only services lose their commit before their
+  flows get interactors, to make the rule absolute?

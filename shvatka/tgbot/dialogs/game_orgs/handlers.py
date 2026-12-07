@@ -37,6 +37,7 @@ async def change_permission_handler(
     permission = OrgPermission[button.widget_id]
     try:
         await flip_permission(author, org, permission, dao.organizer)
+        await dao.commit()
     except exceptions.GameHasAnotherAuthor:
         await c.answer("разрешён только просмотр")
 
@@ -54,5 +55,6 @@ async def change_deleted_handler(
     org = await get_org_by_id(org_id, dao.organizer)
     try:
         await flip_deleted(author, org, dao.organizer)
+        await dao.commit()
     except exceptions.GameHasAnotherAuthor:
         await c.answer("разрешён только просмотр")

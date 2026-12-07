@@ -114,6 +114,7 @@ async def save_game(
     multiselect = typing.cast(ManagedMultiselect, manager.find("my_free_level_ids"))
     levels = list(filter(lambda level: multiselect.is_checked(level.db_id), levels))
     game = await create_game(author=author, name=name, dao=game_creator, levels=levels)
+    await game_creator.commit()
     assert isinstance(c.message, Message)
     await c.message.edit_text("Игра успешно сохранена")
     await manager.done(result={"game": game})

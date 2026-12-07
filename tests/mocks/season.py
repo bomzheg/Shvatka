@@ -45,5 +45,9 @@ class SlotSyncMock(LinkedSlotSync):
     def __init__(self) -> None:
         self.calls: list[tuple[dto.Game, dto.Player]] = []
 
-    async def __call__(self, game: dto.Game, actor: dto.Player) -> None:
+    async def __call__(self, game: dto.Game, actor: dto.Player) -> int | None:
         self.calls.append((game, actor))
+        return None
+
+    async def announce_update(self, year: int | None) -> None:
+        pass

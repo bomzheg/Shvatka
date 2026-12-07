@@ -236,6 +236,7 @@ async def load_scn(
     try:
         with unpack_scn(ZipPath(zip_scn)).open() as scenario:  # type: scn.RawGameScenario
             game = await upsert_game(scenario, player, dao, retort, file_gateway)
+            await dao.commit()
     except exceptions.ScenarioNotCorrect as e:
         logger.exception("game scenario from player %s has problems", player.id, exc_info=e)
         return None

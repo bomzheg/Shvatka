@@ -65,6 +65,7 @@ class AddGameOrgInteractor:
                 )
             # a previously removed organizer is restored via the same POST endpoint
             await flip_deleted(manager, existing, self.org_deleted_flipper)
+            await self.org_deleted_flipper.commit()
             return await self.org_deleted_flipper.get_by_id(existing.id)
         org = await self.org_adder.add_new_org(game, player)
         await self.org_adder.commit()
@@ -91,6 +92,7 @@ class ChangeOrgPermissionInteractor:
         check_org_belongs_to_game(org, game.id)
         if getattr(org, permission.name) != value:
             await flip_permission(manager, org, permission, self.org_dao)
+            await self.org_dao.commit()
         return await self.org_dao.get_by_id(org_id)
 
 
@@ -109,6 +111,7 @@ class RemoveGameOrgInteractor:
         check_org_belongs_to_game(org, game.id)
         if not org.deleted:
             await flip_deleted(manager, org, self.org_dao)
+            await self.org_dao.commit()
         return await self.org_dao.get_by_id(org_id)
 
 

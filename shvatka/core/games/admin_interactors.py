@@ -158,7 +158,7 @@ class AdminChangeGameStatusInteractor:
                 await self._cancel_planned_start(game)
             if purge_runtime:
                 await self._purge_runtime(game, admin)
-            await self.dao.commit()
+        await self.dao.commit()
         logger.warning("admin %s changed status of game %s to %s", admin.id, game.id, status.name)
         return game
 

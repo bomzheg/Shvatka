@@ -84,7 +84,9 @@ class CreateGameInteractor:
 
     async def __call__(self, name: str, identity: IdentityProvider) -> dto.Game:
         author = await identity.get_required_player()
-        return await create_game(author=author, name=name, dao=self.dao)
+        game = await create_game(author=author, name=name, dao=self.dao)
+        await self.dao.commit()
+        return game
 
 
 @dataclass
@@ -95,7 +97,9 @@ class RenameGameInteractor:
         author = await identity.get_required_player()
         check_allow_be_author(author)
         game = await self.dao.get_by_id(id_=game_id, author=author)
-        return await rename_game(author, game, name, self.dao)
+        renamed = await rename_game(author, game, name, self.dao)
+        await self.dao.commit()
+        return renamed
 
 
 @dataclass
@@ -107,7 +111,9 @@ class ChangeGameScenarioInteractor:
         self, game_id: int, raw_scn: dict, identity: IdentityProvider
     ) -> dto.FullGame:
         author = await identity.get_required_player()
-        return await update_game_scenario(game_id, raw_scn, author, self.dao, self.retort)
+        game = await update_game_scenario(game_id, raw_scn, author, self.dao, self.retort)
+        await self.dao.commit()
+        return game
 
 
 @dataclass
@@ -123,7 +129,9 @@ class ImportGameZipInteractor:
         with self.unpack(zip_file) as package:
             if not overwrite:
                 await self.check_writes_nothing_over(package, author)
-            return await upsert_game(package, author, self.dao, self.retort, self.file_gateway)
+            game = await upsert_game(package, author, self.dao, self.retort, self.file_gateway)
+        await self.dao.commit()
+        return game
 
     async def check_writes_nothing_over(
         self, package: scn.RawGameScenario, author: dto.Player
@@ -178,19 +186,22 @@ class PlanGameStartInteractor:
             # cancelling unlinks nothing: the date keeps the game, it just has
             # no start to follow any more
             await cancel_planed_start(game, author, self.scheduler, self.dao)
-        else:
-            await plain_start(game, author, start_at, self.dao, self.scheduler)
-            await self.game_log.log(
-                GameLogEvent(
-                    GameLogType.GAME_PLANED,
-                    {
-                        "game": game.name,
-                        "at": start_at.astimezone(tz_game).strftime(DATETIME_FORMAT),
-                    },
-                )
+            await self.dao.commit()
+            return game
+        await plain_start(game, author, start_at, self.dao, self.scheduler)
+        # the schedule follows the game, never the other way round
+        moved_season = await self.slot_sync(game, author)
+        await self.dao.commit()
+        await self.game_log.log(
+            GameLogEvent(
+                GameLogType.GAME_PLANED,
+                {
+                    "game": game.name,
+                    "at": start_at.astimezone(tz_game).strftime(DATETIME_FORMAT),
+                },
             )
-            # the schedule follows the game, never the other way round
-            await self.slot_sync(game, author)
+        )
+        await self.slot_sync.announce_update(moved_season)
         return game
 
 
@@ -207,6 +218,7 @@ class ChangeGameStatusInteractor:
         game = await self.dao.get_by_id(id_=game_id, author=author)
         if status == enums.GameStatus.getting_waivers:
             await start_waivers(game, author, self.dao)
+            await self.dao.commit()
             await self.game_log.log(
                 GameLogEvent(GameLogType.GAME_WAIVERS_STARTED, {"game": game.name})
             )
@@ -216,6 +228,7 @@ class ChangeGameStatusInteractor:
                 await self.release_publisher.publish(game, release)
         elif status == enums.GameStatus.complete:
             await complete_game(game, self.dao)
+            await self.dao.commit()
         else:
             raise exceptions.CantEditGame(
                 game=game,

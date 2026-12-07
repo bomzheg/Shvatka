@@ -32,6 +32,7 @@ async def test_uploaded_file_is_sent_to_telegram(
     telegram: FakeTelegram,
 ):
     game = await create_game(author=author, name="draft upload ok", dao=GameCreatorImpl(dao))
+    await dao.commit()
 
     resp = await upload(client, game.id, auth_cookies(auth, author))
 
@@ -52,6 +53,7 @@ async def test_file_telegram_refuses_is_not_stored(
     telegram: FakeTelegram,
 ):
     game = await create_game(author=author, name="draft upload refused", dao=GameCreatorImpl(dao))
+    await dao.commit()
     telegram.refuse = True
 
     resp = await upload(client, game.id, auth_cookies(auth, author))
@@ -75,6 +77,7 @@ async def test_force_keeps_the_file_telegram_refused(
     telegram: FakeTelegram,
 ):
     game = await create_game(author=author, name="draft upload forced", dao=GameCreatorImpl(dao))
+    await dao.commit()
     telegram.refuse = True
 
     resp = await upload(client, game.id, auth_cookies(auth, author), force=True)
@@ -97,6 +100,7 @@ async def test_refused_upload_leaves_no_half_written_file(
     telegram: FakeTelegram,
 ):
     game = await create_game(author=author, name="draft upload rollback", dao=GameCreatorImpl(dao))
+    await dao.commit()
     telegram.refuse = True
 
     await upload(client, game.id, auth_cookies(auth, author))

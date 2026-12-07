@@ -35,6 +35,7 @@ async def test_delete_unused_game_file(
     local_storage: LocalFileStorage,
 ):
     game = await create_game(author=author, name="draft delete file", dao=GameCreatorImpl(dao))
+    await dao.commit()
     cookies = auth_cookies(auth, author)
     guid = await upload(client, game.id, cookies)
     (file_id,) = await check_dao.file_info.get_ids_by_guids([guid])
@@ -77,6 +78,7 @@ async def test_cant_delete_file_used_by_the_release(
     check_dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft release file", dao=GameCreatorImpl(dao))
+    await dao.commit()
     cookies = auth_cookies(auth, author)
     guid = await upload(client, game.id, cookies)
     saved = await client.put(
@@ -102,7 +104,9 @@ async def test_delete_keeps_a_file_another_game_still_uses(
     local_storage: LocalFileStorage,
 ):
     game = await create_game(author=author, name="draft shared file", dao=GameCreatorImpl(dao))
+    await dao.commit()
     other = await create_game(author=author, name="draft shared file 2", dao=GameCreatorImpl(dao))
+    await dao.commit()
     cookies = auth_cookies(auth, author)
     guid = await upload(client, game.id, cookies)
     (file_id,) = await check_dao.file_info.get_ids_by_guids([guid])
@@ -128,6 +132,7 @@ async def test_delete_file_not_in_game(
     dao: HolderDao,
 ):
     game = await create_game(author=author, name="draft delete missing", dao=GameCreatorImpl(dao))
+    await dao.commit()
     resp = await client.delete(
         f"/cdn/games/{game.id}/files/00000000-0000-0000-0000-000000000000",
         cookies=auth_cookies(auth, author),
@@ -147,6 +152,7 @@ async def test_delete_foreign_game_file_forbidden(
     game = await create_game(
         author=author, name="draft delete forbidden", dao=GameCreatorImpl(dao)
     )
+    await dao.commit()
     guid = await upload(client, game.id, auth_cookies(auth, author))
 
     # harry is not the author of `game`

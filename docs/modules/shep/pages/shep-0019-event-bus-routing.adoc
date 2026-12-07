@@ -1,0 +1,127 @@
+= SHEP-0019 — Event bus: routers and a scope per event
+:navtitle: SHEP-0019 Event bus routing
+
+[cols="1,4"]
+|===
+| SHEP | 0019
+| Title | Event bus: routers and a scope per event
+| Status | `Accepted, implemented`
+| Created | 2026-12-07
+| Updated | 2026-12-07
+| Related | issue #442, SHEP-0018
+|===
+
+== Summary
+
+The `Bus` dispatches an event to the handler its area's `EventRouter`
+registered, and runs that handler in a fresh REQUEST scope, with a db session
+of its own. A handler's `commit()` can no longer take the caller's unfinished
+work along, and a request that never submits an event no longer builds every
+handler.
+
+== Context
+
+SHEP-0018 moved infrastructure writes (release post ids, web notifications,
+dead push subscriptions) to bus events with interactors that commit. The bus
+it used, `InMemoryBus`, was:
+
+* one `match` over every event, so each new event edited infrastructure;
+* a REQUEST-scoped dataclass that took *every* handler in its constructor, so
+  each request that resolved `Bus` built all of them (including a
+  `PushSubscriptionDAO` with its own session) whether or not it submitted
+  anything;
+* run on the caller's session. A handler commits, so a `submit` made before
+  the caller's own commit would have committed the caller's half-done work.
+  Every submit happened after the commit, but only by convention.
+
+== Decision
+
+=== Routers
+
+Each area declares an `EventRouter` (`core/interfaces/bus.py`) next to its
+interactors — `core/games/events.py`, `core/notifications/events.py`,
+`core/players/events.py` — mapping an event type to a handler *type*:
+
+[source,python]
+----
+router = EventRouter()
+router.register(ReleasePosted, SaveReleasePostInteractor)
+----
+
+A handler is `async def __call__(self, event: TheEvent) -> None`. Where each
+edge needs its own behaviour (`UsedOneTimeTokenInteractor`,
+`ActionResolvedInteractor`) the router registers a Protocol and every
+container binds an implementation. `EventDispatcher`
+(`infrastructure/bus/routing.py`) merges the routers in `ROUTERS`, refuses an
+event registered twice, and looks a handler up by the event's exact type.
+Events are flat dataclasses; a handler for a base event would only hide which
+handler runs.
+
+=== A scope per event
+
+`EventDispatcher` is APP-scoped and holds the app container. For each event it
+opens a fresh REQUEST scope (as `Nursery` does), resolves the handler there and
+awaits it. The handler gets its own session: its commit is its own, and it
+sees only committed data, which is right for an event — a fact that already
+happened. A failing handler is logged and the submitter goes on: these writes
+stay best-effort.
+
+The handler still runs *inline*: `submit` returns once it is done. That keeps
+the current ordering (the web ui reads a notification right after the request
+that created it) and keeps integration tests deterministic.
+
+=== No guard against submitting before the commit
+
+Every submit follows the caller's commit, and that stays a convention
+(`AGENTS.md`). A guard was built and dropped in review: `after_flush` /
+`after_transaction_end` listeners flagging a session with pending writes, and
+a REQUEST-scoped bus that raised in tests when one was set. With a session of
+its own the handler can no longer commit the caller's work, so the guard only
+caught the rarer failures — a handler waiting on the caller's row locks, or
+missing its uncommitted rows — and was judged not worth its surface.
+
+=== Alternatives
+
+* *`nursery.spawn` per event.* Owns its scope too, but the submitter no longer
+  knows when the write lands: the ui would race its own notification, and
+  tests would have to wait for background tasks. Rejected for now; nothing
+  stops a single handler from spawning if it is slow.
+* *Buffer events and dispatch after the caller's commit.* Gives "no event
+  for a rolled back transaction" for free, but needs a hook on every commit
+  (or a unit of work), and a view that submits after the commit already has
+  nothing to buffer for. Rejected while every submit follows a commit; the
+  convention says it should stay so.
+
+== Consequences
+
+* Adding an event touches its area's router only. `tests/unit/services/bus_routing_test.py`
+  fails on an `Event` without a handler; `tests/unit/test_di.py` fails if a
+  container can't build one.
+* A submit before the caller's commit is no longer a silent commit of the
+  caller's work. It is still a bug: the handler doesn't see the caller's
+  uncommitted rows, and may wait on its row locks while the caller waits for
+  the handler.
+* `Bus` is APP-scoped: resolving it builds nothing per request.
+* Each event costs one REQUEST scope (and a session from the pool), once per
+  event instead of a set of handlers per request.
+
+== Phases and status
+
+[cols="1,4,2",options="header"]
+|===
+| Phase | Content | Status
+
+| 1
+| Routers per area, `EventDispatcher` with a REQUEST scope per event, uniform
+  handler signature, "every event has a handler" checks.
+| ✅ done
+
+| 2
+| Guard against a submit with pending writes in the request session.
+| ❌ dropped in review
+
+| 3
+| `HintSender` renews `file_id`s through an event instead of a session of its
+  own (SHEP-0018 open question).
+| not started
+|===

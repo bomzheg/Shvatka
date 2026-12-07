@@ -7,7 +7,7 @@
 | Title | Commit only in interactors
 | Status | `Accepted, implemented`
 | Created | 2026-12-06
-| Updated | 2026-12-06
+| Updated | 2026-12-07
 | Related | issue #426
 |===
 
@@ -132,10 +132,12 @@ gets an interactor, the commit moves with it.
   `NotificationsIssued` and `PushSubscriptionsExpired`
   (`core/interfaces/bus.py`), handled by `SaveReleasePostInteractor`,
   `ClearReleasePostInteractor`, `IssueNotificationsInteractor` and
-  `DisableExpiredPushSubscriptionsInteractor`. `InMemoryBus` logs a failing
+  `DisableExpiredPushSubscriptionsInteractor`. The bus logs a failing
   handler and goes on, which keeps these writes best-effort as they were.
   `PushSubscriptionDAO` keeps its dedicated session, so disabling a
   subscription still never commits the request's transaction.
+* Since SHEP-0019 every handler runs in a REQUEST scope of its own, so no
+  handler shares — or commits — the submitter's session.
 
 == Open questions
 
@@ -143,6 +145,6 @@ gets an interactor, the commit moves with it.
   flows get interactors, to make the rule absolute?
 * `HintSender` still commits renewed telegram `file_id`s itself. It does so on
   a session of its own (`tgbot/main_factory.py`), so it never touches the
-  transaction of the use case it serves; the request-scoped `Bus` would
-  bring it back into that session. Moving it needs a handler with its own
-  session first.
+  transaction of the use case it serves. Since SHEP-0019 a bus handler gets
+  a session of its own too, so the renewal can become an event; that is
+  SHEP-0019 phase 3.

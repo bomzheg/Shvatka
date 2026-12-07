@@ -95,6 +95,7 @@ from shvatka.core.notifications.adapters import (
     RequestNotifier,
     RequestStorage,
 )
+from shvatka.core.notifications.events import ActionResolvedInteractor
 from shvatka.core.notifications.interactors import (
     DisableExpiredPushSubscriptionsInteractor,
     IssueNotificationsInteractor,
@@ -222,7 +223,6 @@ from shvatka.core.waiver.interactors import (
     TeamWaiversDraftReaderInteractor,
     WaiverCompleteReaderInteractor,
 )
-from shvatka.infrastructure.bus.in_memory import ActionResolvedInteractor, InMemoryBus
 from shvatka.infrastructure.db.dao.complex.file import (
     FileGarbageCollectorImpl,
     GameFileDeleterImpl,
@@ -274,7 +274,6 @@ from shvatka.tgbot.views.action_request import BotRequestNotifier
 class ContextProvider(Provider):
     scope = Scope.REQUEST
     current_game = provide(CurrentGameProviderImpl, provides=CurrentGameProvider)
-    bus = provide(InMemoryBus, provides=Bus)
     action_resolved = provide(ActionResolvedInteractorImpl, provides=ActionResolvedInteractor)
 
     @provide

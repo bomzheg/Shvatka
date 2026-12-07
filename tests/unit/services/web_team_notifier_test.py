@@ -36,7 +36,7 @@ class FakeNotificationDao:
 
 
 class NotificationsBus:
-    """Runs the real handler, as `InMemoryBus` does for `NotificationsIssued`."""
+    """Runs the real handler, as the bus does for `NotificationsIssued`."""
 
     def __init__(self, dao: FakeNotificationDao) -> None:
         self.handler = IssueNotificationsInteractor(dao=dao)

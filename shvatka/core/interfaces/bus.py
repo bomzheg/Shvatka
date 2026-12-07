@@ -45,6 +45,21 @@ class PushSubscriptionsExpired(Event):
     endpoints: tuple[str, ...]
 
 
+class EventHandler[E: Event](Protocol):
+    async def __call__(self, event: E) -> None:
+        raise NotImplementedError
+
+
+class EventRouter:
+    def __init__(self) -> None:
+        self.handlers: dict[type[Event], type[EventHandler[Any]]] = {}
+
+    def register[E: Event](self, event: type[E], handler: type[EventHandler[E]]) -> None:
+        if event in self.handlers:
+            raise ValueError(f"{event.__name__} already has a handler")
+        self.handlers[event] = handler
+
+
 class Bus(Protocol):
     async def submit(self, event: Event) -> None:
         pass

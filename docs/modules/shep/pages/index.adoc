@@ -102,6 +102,10 @@ came out of it*.
 | xref:shep-0018-commit-only-in-interactors.adoc[SHEP-0018]
 | Commit only in interactors
 | Accepted, implemented
+
+| xref:shep-0019-event-bus-routing.adoc[SHEP-0019]
+| Event bus: routers and a scope per event
+| Accepted, implemented
 |===
 
 == Status vocabulary

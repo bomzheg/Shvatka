@@ -28,6 +28,7 @@ from shvatka.core.interfaces.bus import Bus
 from shvatka.core.interfaces.clients.file_storage import FileStorage
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.interfaces.nursery import Nursery
+from shvatka.core.players.events import UsedOneTimeTokenInteractor
 from shvatka.core.views.game import (
     GameLogWriter,
     GameReleasePublisher,
@@ -39,7 +40,6 @@ from shvatka.core.views.game import (
 from shvatka.core.views.level import LevelView
 from shvatka.core.views.season import SeasonAnnouncer
 from shvatka.core.views.team import TeamNotifier
-from shvatka.infrastructure.bus.in_memory import UsedOneTimeTokenInteractor
 from shvatka.infrastructure.db.config.models.storage import StorageConfig, StorageType
 from shvatka.infrastructure.db.dao import FileInfoDao
 from shvatka.infrastructure.db.dao.holder import HolderDao

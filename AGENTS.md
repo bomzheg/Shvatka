@@ -131,8 +131,18 @@ finishes the job. A legacy handler with no interactor of its own commits right
 after the service it calls. A write that only exists because of how a result
 was delivered (message ids of a post, a dead push subscription) is not the use
 case's: submit an `Event` to the `Bus` and let an interactor of its own commit
-it. A service that has something to announce returns it (a `TeamEvent`, a
+it. **Submit only after the commit**: the handler has its own session, so it
+can't see — and may block on — the caller's uncommitted rows. A service that has something to announce returns it (a `TeamEvent`, a
 `GameLogEvent`) and the caller sends it after the commit. See SHEP-0018.
+
+**A new event touches its area only**: the `Event` class in
+`core/interfaces/bus.py`, a handler with `async def __call__(self, event:
+TheEvent) -> None`, and one `router.register(TheEvent, TheHandler)` in
+`core/<area>/events.py` (a new router goes in `ROUTERS`,
+`infrastructure/bus/routing.py`). Never a branch in the bus. Every handler runs
+in a REQUEST scope of its own — its own session — so it sees only committed
+data. The unit suite fails on an event without a handler or a container that
+can't build one. See SHEP-0019.
 
 ## Use the providers (`IdentityProvider` / `CurrentGameProvider`)
 

@@ -19,4 +19,5 @@
 ** xref:shep-0017-level-names-per-game.adoc[SHEP-0017 Level names per game]
 ** xref:shep-0018-commit-only-in-interactors.adoc[SHEP-0018 Commit only in interactors]
 ** xref:shep-0019-event-bus-routing.adoc[SHEP-0019 Event bus routing]
+** xref:shep-0020-game-wide-bonus-keys.adoc[SHEP-0020 Game-wide bonus keys]
 ** xref:template.adoc[SHEP template]

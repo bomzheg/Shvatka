@@ -1,0 +1,222 @@
+= SHEP-0020 — Game-wide bonus keys
+:navtitle: SHEP-0020 Game-wide bonus keys
+
+[cols="1,4"]
+|===
+| SHEP | 0020
+| Title | Game-wide bonus keys
+| Status | `Draft`
+| Created | 2026-12-07
+| Updated | 2026-12-07
+| Related | issue #424, SHEP-0004
+|===
+
+== Summary
+
+An author can declare bonus keys that belong to the whole game, not to one
+level. A team may enter such a key on any level, and it counts once per game.
+A game-wide key gives only bonus minutes and bonus hints. It never moves the
+team: level-up and routed level-up are rejected when the scenario is validated.
+
+== Context
+
+A bonus key today is a `KeyEffectsCondition` inside one level's scenario
+(`shvatka/core/models/dto/action/keys.py`). `KeyProcessor.submit_key`
+(`shvatka/core/services/key.py`) checks a typed key against the *current*
+level only:
+
+* `lvl.scenario.check(...)` sees the conditions of that level and nothing else;
+* the state it gets, `typed_correct` and `all_typed`, is read for the current
+  `level_time` only, so "already typed" means "already typed on this level".
+
+The problem in issue #424, the most requested issue: a bonus is often hidden
+somewhere along the whole route (a sign the teams will pass, a code in the
+city that has nothing to do with any one puzzle). The author still has to
+pick one level for it. A team that finds it a level too early or too late
+can't enter it, and the bonus key is lost. Authors work around this by
+copying the key into several levels, but then a team can collect it once per
+level.
+
+The issue also asks that wrong keys are not counted as duplicates on the
+game-wide path: only a correct game-wide key typed a second time is a
+duplicate.
+
+Two neighbouring facts shape the decision:
+
+* `Effects` (`.../action/effects.py`) carries `bonus_minutes`, `hints_`,
+  `level_up` and `next_level`. A game-wide key could in principle carry all
+  four.
+* SHEP-0004 (parallel levels) will let a team have several open branches at
+  once. "The current level" will stop being a single thing.
+
+== Decision
+
+=== A game-wide key gives bonus minutes and hints only
+
+A game-wide condition may have `bonus_minutes` and `hints_`. It may not have
+`level_up` or `next_level`. `GameScenario.__post_init__` rejects a scenario
+that breaks this, next to the check it already does for routed `next_level`
+targets.
+
+Why level-up is out:
+
+* *Plain level-up* typed on a level the author can't predict means "skip
+  whatever you are on now". A team that finds it early saves it for the
+  hardest level. That is a different mechanic (a joker), with different
+  balance, and it should not slip in as a side effect of bonus keys.
+* *Routed level-up* from any level is a teleport. It breaks the linear route,
+  can send a team back to a level it has finished, and makes the results
+  table unreadable (levels out of order, skipped or played twice).
+* *Parallel levels* (SHEP-0004): with several open branches, a game-wide
+  level-up does not say which branch it closes. Keeping game-wide keys free
+  of navigation keeps that SHEP from having to answer the question.
+
+If a joker key is ever wanted, it will be its own SHEP.
+
+=== Where the conditions live
+
+`GameScenario` gets a `game_conditions` list next to `levels`: the same
+`KeyEffectsCondition` objects that levels use, under the effects restriction
+above. Reusing the class means the same validation, serialization and editor
+code. A condition can have more than one key ("enter all three to get the
+bonus"); the state below makes that work without extra effort.
+
+Storage: a nullable JSONB column on `games`, in the same format as a level's
+`scenario` column. The scenario export (zip) and import carry
+`game_conditions`. Files referenced by hints in game conditions are checked by
+`check_all_files_saved`, like level files.
+
+Alternative considered: a flag on a level condition ("this key works on every
+level"). Rejected, because the key still has to live inside some level. That
+level's deletion, copying or reordering would silently change a game-wide
+rule, and the editor would have to show a level's keys in two places.
+
+=== Checking order
+
+`KeyProcessor.submit_key` checks the current level first. Only when the level
+returns `WrongKeyDecision` does it check `game_conditions`. A key the level
+knows is always the level's.
+
+On top of that, scenario validation rejects a key that appears both in a level
+and in `game_conditions`. That way the order above is never visible to anyone,
+and an author who made a typo gets an error, not a silent rule.
+
+=== State: once per game
+
+Game conditions get a state scoped to the game, not to the `level_time`:
+
+* `typed_correct` — the team's correct game-wide keys in this game, on any
+  level;
+* `all_typed` — the same set. Only correct game-wide keys are duplicates on
+  this path, as the issue asks.
+
+A wrong key keeps today's behaviour, scoped to the current level: it goes
+through the level path, is not found in `game_conditions` either, and is
+saved as a wrong key of the current level.
+
+So a correct game-wide key typed again, on the same or another level, is a
+correct duplicate: saved, shown to the team as a duplicate, no effects.
+
+This needs a DAO method that returns the team's typed game-wide keys for a
+whole game. To tell them apart from level keys, a saved key gets a new
+`KeyType` value, `game_bonus`.
+
+=== Saving and effects
+
+The key and its event are saved with the `level_time` where they were typed,
+as for any key today. This keeps the audit trail: we always know where and
+when a team found it.
+
+Bonus minutes count toward the total the same way as a level bonus. Bonus
+hints are sent once, when the key is accepted. They are not part of any
+level's hint schedule and are not re-sent on the next level.
+
+=== Results
+
+Game-wide bonuses get their own column, "game bonus", in the results table,
+not the column of the level they were typed on. The author did not tie them
+to a level, and putting them under the level where they were typed would give
+teams different per-level numbers for the same key.
+
+`TeamLevels.bonuses` is already `dict[int | None, list[BonusEvent]]`. Game-wide
+bonuses go under the `None` key (with a marker on `BonusEvent` so a level
+bonus whose level could not be resolved is not mixed in), and
+`_add_bonuses_part` prints that key as its own column. The total bonus is
+unchanged: it already sums all keys.
+
+=== Not after finish
+
+A team that has finished the game can't submit game-wide keys. Key input
+closes at the finish as it does today, and the game-wide path stays behind
+the same gate. There is no "found it on the way to the finish" exception.
+
+=== Not visible to teams
+
+Teams don't see how many game-wide keys exist or how many they have found.
+The bot and the web show a found key as a bonus key, the same as a level
+bonus key. Only the author and organizers see the list, in the editor and in
+the results.
+
+=== Editors
+
+Both the bot and the web editor get a "game keys" screen next to the level
+list, reusing the effects-key dialogs that exist for levels. This is the
+largest part of the work, so it is split into its own phases below. Until it
+lands, `game_conditions` can be set through scenario upload (zip/JSON).
+
+== Consequences
+
+* Authors stop copying the same key into several levels, and teams stop
+  losing bonuses found a level too early.
+* The key check grows a second step and a second state read. The extra
+  query runs only for keys the level calls wrong, and the per-team lock
+  already serializes submissions.
+* A new column on `games` and a new `KeyType` value: one migration, nothing to
+  backfill (existing games have no game conditions).
+* Scenario format change. Old scenarios load unchanged (the field is
+  optional). A scenario with `game_conditions` can't be loaded by an older
+  server, which is acceptable: scenarios don't travel between server versions.
+* The no-navigation rule is a one-way door in practice: once authors rely on
+  "game keys never move you", adding level-up later has to be a separate,
+  explicit kind of key.
+
+== Phases and status
+
+[cols="1,4,2",options="header"]
+|===
+| Phase | Content | Status
+
+| 1
+| Domain and play: `GameScenario.game_conditions` with validation (no
+  navigation, no overlap with level keys, files saved), DB column and
+  migration, export/import, `KeyType.game_bonus`, the second step in
+  `KeyProcessor.submit_key` with game-scoped state. Unit tests for the domain
+  rules, integration tests for submission.
+| ⏳ not started
+
+| 2
+| Results: "game bonus" column in the results table and in the API game
+  stat.
+| ⏳ not started
+
+| 3
+| Bot editor: "game keys" screen in the scenario editor.
+| ⏳ not started
+
+| 4
+| Web editor (`shvatka-ui`): "game keys" screen, API endpoints for it.
+| ⏳ not started
+|===
+
+== Deviations from the plan
+
+None yet.
+
+== Open questions
+
+* Should game-wide keys work before the first level is opened (e.g. during a
+  false start, SHEP-0013)? The default is no: there is no `level_time` to save
+  them under.
+* Should the author be able to limit a game-wide key to a range of levels
+  ("from level 3 to level 7")? Not needed for issue #424; it can be added later
+  as an optional field on the condition without changing this design.

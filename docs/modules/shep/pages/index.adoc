@@ -106,6 +106,10 @@ came out of it*.
 | xref:shep-0019-event-bus-routing.adoc[SHEP-0019]
 | Event bus: routers and a scope per event
 | Accepted, implemented
+
+| xref:shep-0020-game-wide-bonus-keys.adoc[SHEP-0020]
+| Game-wide bonus keys
+| Draft
 |===
 
 == Status vocabulary

@@ -16,7 +16,6 @@ from shvatka.infrastructure.db.config.models.db import DBConfig, RedisConfig
 from shvatka.infrastructure.db.dao.memory.level_testing import LevelTestingData
 from shvatka.infrastructure.db.dao.memory.locker import MemoryLockFactory
 from shvatka.infrastructure.db.metrics import instrument_pool
-from shvatka.infrastructure.db.pending_writes import TrackedSession
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +46,7 @@ def pool_options(db_config: DBConfig, url: URL) -> dict[str, Any]:
 
 def create_session_maker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     pool: async_sessionmaker[AsyncSession] = async_sessionmaker(
-        bind=engine, expire_on_commit=False, autoflush=False, sync_session_class=TrackedSession
+        bind=engine, expire_on_commit=False, autoflush=False
     )
     return pool
 

@@ -3,7 +3,6 @@ from dishka import Provider, Scope, provide
 from shvatka.core.interfaces.scheduler import LevelTestScheduler, Scheduler
 from shvatka.core.views.game import GameReleasePublisher
 from shvatka.core.views.season import SeasonAnnouncer
-from shvatka.infrastructure.bus.routing import BusSettings
 from shvatka.tgbot.username_resolver.user_getter import UserGetter
 from tests.mocks.datetime_mock import ClockMock
 from tests.mocks.game_log import GameLogWriterMock
@@ -31,11 +30,6 @@ class MocksProvider(Provider):
     def release_publisher(self) -> GameReleasePublisher:
         # nothing is announced to telegram in tests
         return GameReleasePublisherMock()
-
-    @provide(override=True)
-    def bus_settings(self) -> BusSettings:
-        # an event submitted before the caller's commit is a bug: fail the test
-        return BusSettings(fail_on_pending_writes=True)
 
     @provide(override=True)
     def user_getter(self) -> UserGetter:

@@ -17,7 +17,6 @@ from shvatka.core.players.player import join_team
 from shvatka.core.services.game import start_waivers, upsert_game
 from shvatka.core.services.key import KeyProcessor
 from shvatka.core.utils.datetime_utils import tz_utc
-from shvatka.core.utils.key_checker_lock import KeyCheckerFactory
 from shvatka.core.waiver.adapters import WaiverVoteAdder
 from shvatka.core.waiver.services import add_vote, approve_waivers, get_all_played
 from shvatka.infrastructure.db.dao.complex.game import GameUpserterImpl
@@ -92,12 +91,12 @@ async def finished_game(
     hermione: dto.Player,
     draco: dto.Player,
     dao: HolderDao,
-    locker: KeyCheckerFactory,
 ) -> dto.FullGame:
     game = started_game
     current_game = CurrentGameProviderMock(game, dao.waiver)
     key_processor = KeyProcessor(
-        dao=GamePlayerDaoImpl(dao), current_game=current_game, locker=locker
+        dao=GamePlayerDaoImpl(dao),
+        current_game=current_game,
     )
     await key_processor.submit_key(
         key="SHWRONG",
@@ -222,12 +221,12 @@ async def finished_routed_game(
     hermione: dto.Player,
     draco: dto.Player,
     dao: HolderDao,
-    locker: KeyCheckerFactory,
 ) -> dto.FullGame:
     game = started_routed_game
     current_game = CurrentGameProviderMock(game, dao.waiver)
     key_processor = KeyProcessor(
-        dao=GamePlayerDaoImpl(dao), current_game=current_game, locker=locker
+        dao=GamePlayerDaoImpl(dao),
+        current_game=current_game,
     )
     await key_processor.submit_key(
         key="SHWRONG",

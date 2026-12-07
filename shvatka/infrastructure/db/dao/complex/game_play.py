@@ -59,6 +59,12 @@ class GameStarterImpl(GameStarter):
 class GamePlayerDaoImpl(GamePlayerDao):
     dao: HolderDao
 
+    async def lock_team_progress(self, team: dto.Team, game: dto.Game) -> None:
+        await self.dao.level_time.lock_team_progress(team, game)
+
+    async def lock_game_progress(self, game: dto.Game) -> None:
+        await self.dao.level_time.lock_game_progress(game)
+
     async def check_waiver(self, player: dto.Player, team: dto.Team, game: dto.Game) -> bool:
         return await self.dao.waiver.check_waiver(player, team, game)
 

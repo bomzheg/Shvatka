@@ -1,7 +1,7 @@
 import typing
 from datetime import datetime, tzinfo
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -52,6 +52,14 @@ class LevelTimeDao(BaseDAO[models.LevelTime]):
         self._save(level_time)
         await self._flush(level_time)
         return level_time.to_dto(team=team, game=game)
+
+    async def lock_team_progress(self, team: dto.Team, game: dto.Game) -> None:
+        # the two-int key form; lock_game_progress uses the one-bigint form, and
+        # postgres keeps those two key spaces apart
+        await self.session.execute(select(func.pg_advisory_xact_lock(game.id, team.id)))
+
+    async def lock_game_progress(self, game: dto.Game) -> None:
+        await self.session.execute(select(func.pg_advisory_xact_lock(game.id)))
 
     async def get_current_level_time(self, team: dto.Team, game: dto.Game) -> dto.LevelTime:
         db = await self._get_current(team.id, game.id)

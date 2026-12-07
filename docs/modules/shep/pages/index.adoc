@@ -110,6 +110,10 @@ came out of it*.
 | xref:shep-0020-game-wide-bonus-keys.adoc[SHEP-0020]
 | Game-wide bonus keys
 | Draft
+
+| xref:shep-0021-game-progress-locks.adoc[SHEP-0021]
+| Game progress is serialized by the transaction
+| Accepted, implemented
 |===
 
 == Status vocabulary

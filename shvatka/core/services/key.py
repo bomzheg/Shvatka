@@ -10,7 +10,6 @@ from shvatka.core.models.dto import action
 from shvatka.core.models.dto.action import Effects
 from shvatka.core.utils import exceptions
 from shvatka.core.utils.input_validation import is_key_valid
-from shvatka.core.utils.key_checker_lock import KeyCheckerFactory
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +18,6 @@ logger = logging.getLogger(__name__)
 class KeyProcessor:
     dao: GamePlayerDao
     current_game: CurrentGameProvider
-    locker: KeyCheckerFactory
 
     async def check_key(
         self,
@@ -42,65 +40,64 @@ class KeyProcessor:
         now: datetime,
     ) -> dto.InsertedKey | None:
         game = await self.current_game.get_required_full_game()
-        async with self.locker.lock_team(team):
-            level_time = await self.dao.get_current_level_time(team, game)
-            lvl = await self.dao.get_current_level(team, game)
-            correct_keys = await self.dao.get_correct_typed_keys(
-                level_time=level_time, game=game, team=team
+        level_time = await self.dao.get_current_level_time(team, game)
+        lvl = await self.dao.get_current_level(team, game)
+        correct_keys = await self.dao.get_correct_typed_keys(
+            level_time=level_time, game=game, team=team
+        )
+        all_typed = await self.dao.get_team_typed_keys(game, team, level_time=level_time)
+        state = action.InMemoryKeyStateHolder(
+            typed_correct=correct_keys,
+            all_typed={k.text for k in all_typed},
+        )
+        decision = lvl.scenario.check(
+            action_=action.TypedKeyAction(key=key),
+            state=state,
+        )
+        if isinstance(decision, action.KeyDecision):
+            if isinstance(decision, action.KeyEffectsDecision):
+                event = await self.dao.save_event(
+                    team=team, game=game, effects=decision.effects, level_time=level_time
+                )
+            else:
+                event = None
+            saved_key = await self.dao.save_key(
+                key=decision.key_text,
+                team=team,
+                level_time=level_time,
+                game=game,
+                player=player,
+                type_=decision.key_type,
+                is_duplicate=decision.duplicate,
+                event=event,
+                at=now,
             )
-            all_typed = await self.dao.get_team_typed_keys(game, team, level_time=level_time)
-            state = action.InMemoryKeyStateHolder(
-                typed_correct=correct_keys,
-                all_typed={k.text for k in all_typed},
-            )
-            decision = lvl.scenario.check(
-                action_=action.TypedKeyAction(key=key),
-                state=state,
-            )
-            if isinstance(decision, action.KeyDecision):
-                if isinstance(decision, action.KeyEffectsDecision):
-                    event = await self.dao.save_event(
-                        team=team, game=game, effects=decision.effects, level_time=level_time
-                    )
-                else:
-                    event = None
-                saved_key = await self.dao.save_key(
-                    key=decision.key_text,
+            is_level_up = False
+            if isinstance(decision, action.KeyEffectsDecision) and (
+                is_level_up := decision.effects.level_up
+            ):
+                await self.dao.level_up(
                     team=team,
-                    level_time=level_time,
+                    level=lvl,
                     game=game,
-                    player=player,
-                    type_=decision.key_type,
-                    is_duplicate=decision.duplicate,
-                    event=event,
+                    next_level_number=await define_next_level(
+                        dao=self.dao,
+                        game=await self.current_game.get_required_full_game(),
+                        level=lvl,
+                        level_name=decision.effects.next_level,
+                    ),
                     at=now,
                 )
-                is_level_up = False
-                if isinstance(decision, action.KeyEffectsDecision) and (
-                    is_level_up := decision.effects.level_up
-                ):
-                    await self.dao.level_up(
-                        team=team,
-                        level=lvl,
-                        game=game,
-                        next_level_number=await define_next_level(
-                            dao=self.dao,
-                            game=await self.current_game.get_required_full_game(),
-                            level=lvl,
-                            level_name=decision.effects.next_level,
-                        ),
-                        at=now,
-                    )
 
-                return dto.InsertedKey.from_key_time(
-                    saved_key, is_level_up, parsed_key=decision_to_parsed_key(decision)
-                )
-            elif isinstance(decision, action.NotImplementedActionDecision):
-                logger.warning("impossible key decision here cant be not implemented")
-                return None
-            else:
-                logger.warning("impossible key decision here is %s", type(decision))
-                return None
+            return dto.InsertedKey.from_key_time(
+                saved_key, is_level_up, parsed_key=decision_to_parsed_key(decision)
+            )
+        elif isinstance(decision, action.NotImplementedActionDecision):
+            logger.warning("impossible key decision here cant be not implemented")
+            return None
+        else:
+            logger.warning("impossible key decision here is %s", type(decision))
+            return None
 
 
 async def define_next_level(
@@ -153,7 +150,6 @@ def decision_to_parsed_key(
 
 @dataclass
 class TimerProcessor:
-    locker: KeyCheckerFactory
     dao: GamePlayerDao
     current_game: CurrentGameProvider
 
@@ -164,57 +160,56 @@ class TimerProcessor:
         started_level_time_id: int,
     ) -> list[action.Effects]:
         game = await self.current_game.get_required_full_game()
-        async with self.locker.lock_team(team):
-            current_level_time = await self.dao.get_current_level_time(team, game)
-            if current_level_time.has_finished(game):
-                logger.warning("team %s is finished, so no timer actions", team.id)
-                return []
-            lvl = await self.dao.get_current_level(team=team, game=game)
-            started_level_time: dto.LevelTime = await self.dao.get_level_time_by_id(
-                id_=started_level_time_id,
-                team=team,
-                game=game,
+        current_level_time = await self.dao.get_current_level_time(team, game)
+        if current_level_time.has_finished(game):
+            logger.warning("team %s is finished, so no timer actions", team.id)
+            return []
+        lvl = await self.dao.get_current_level(team=team, game=game)
+        started_level_time: dto.LevelTime = await self.dao.get_level_time_by_id(
+            id_=started_level_time_id,
+            team=team,
+            game=game,
+        )
+        decision = lvl.scenario.check(
+            action_=action.LevelTimerAction(now=now),
+            state=action.InMemoryTimerStateHolder(
+                started_level_time_id=started_level_time_id,
+                current_level_time_id=current_level_time.id,
+                applied_effects=[
+                    e.effects
+                    for e in await self.dao.get_team_level_events(
+                        team=team, level_time=started_level_time
+                    )
+                ],
+                started_at=started_level_time.start_at,
+            ),
+        )
+        logger.debug("found decision %s %s", type(decision), decision)
+        if isinstance(decision, action.LevelTimerEffectsDecision):
+            await self.find_and_process_level_up_if_needed(
+                team,
+                lvl,
+                [decision.effects],
+                now=now,
+                started_at=started_level_time.start_at,
             )
-            decision = lvl.scenario.check(
-                action_=action.LevelTimerAction(now=now),
-                state=action.InMemoryTimerStateHolder(
-                    started_level_time_id=started_level_time_id,
-                    current_level_time_id=current_level_time.id,
-                    applied_effects=[
-                        e.effects
-                        for e in await self.dao.get_team_level_events(
-                            team=team, level_time=started_level_time
-                        )
-                    ],
-                    started_at=started_level_time.start_at,
-                ),
+            return [decision.effects]
+        elif isinstance(decision, action.MultipleEffectsDecision):
+            await self.find_and_process_level_up_if_needed(
+                team,
+                lvl,
+                decision.effects,
+                now=now,
+                started_at=started_level_time.start_at,
             )
-            logger.debug("found decision %s %s", type(decision), decision)
-            if isinstance(decision, action.LevelTimerEffectsDecision):
-                await self.find_and_process_level_up_if_needed(
-                    team,
-                    lvl,
-                    [decision.effects],
-                    now=now,
-                    started_at=started_level_time.start_at,
-                )
-                return [decision.effects]
-            elif isinstance(decision, action.MultipleEffectsDecision):
-                await self.find_and_process_level_up_if_needed(
-                    team,
-                    lvl,
-                    decision.effects,
-                    now=now,
-                    started_at=started_level_time.start_at,
-                )
-                logger.debug("found multiple effects %s", decision.effects)
-                return decision.effects
-            elif isinstance(decision, action.NotImplementedActionDecision):
-                logger.warning("impossible timer decision here cant be not implemented")
-                return []
-            else:
-                logger.warning("impossible timer decision here is %s", type(decision))
-                return []
+            logger.debug("found multiple effects %s", decision.effects)
+            return decision.effects
+        elif isinstance(decision, action.NotImplementedActionDecision):
+            logger.warning("impossible timer decision here cant be not implemented")
+            return []
+        else:
+            logger.warning("impossible timer decision here is %s", type(decision))
+            return []
 
     async def find_and_process_level_up_if_needed(
         self,

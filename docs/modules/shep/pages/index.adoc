@@ -106,6 +106,10 @@ came out of it*.
 | xref:shep-0019-event-bus-routing.adoc[SHEP-0019]
 | Event bus: routers and a scope per event
 | Accepted, implemented
+
+| xref:shep-0020-game-progress-locks.adoc[SHEP-0020]
+| Game progress is serialized by the transaction
+| Accepted, implemented
 |===
 
 == Status vocabulary

@@ -37,7 +37,6 @@ from shvatka.core.services.key import KeyProcessor, TimerProcessor
 from shvatka.core.services.organizers import get_by_player_or_none, get_spying_orgs
 from shvatka.core.utils import exceptions
 from shvatka.core.utils.datetime_utils import tz_utc
-from shvatka.core.utils.key_checker_lock import KeyCheckerFactory
 from shvatka.core.views.game import (
     AnyViewTask,
     DuplicateKey,
@@ -251,7 +250,6 @@ class PassedLevelsReaderInteractor:
 class GamePlayBaseInteractor:
     dao: GamePlayerDao
     sender: ViewSender
-    locker: KeyCheckerFactory
     scheduler: Scheduler
     current_game: CurrentGameProvider
 
@@ -259,7 +257,6 @@ class GamePlayBaseInteractor:
         tasks = ShowTasks()
         await self.dao.finish(game)
         tasks.log.append(GameLogEvent(GameLogType.GAME_FINISHED, {"game": game.name}))
-        self.locker.clear()
         for team in await self.dao.get_played_teams(game):
             tasks.view.append(GameFinishedByAll(team=team))
         return tasks
@@ -271,12 +268,13 @@ class GamePlayBaseInteractor:
         game: dto.FullGame,
     ) -> ShowTasks:
         tasks = ShowTasks()
-        async with self.locker.lock_globally():
-            if await self.dao.is_team_finished(team, game):
-                tasks.view.append(GameFinished(team=team, input_container=input_container))
-                if await self.dao.is_all_team_finished(game):
-                    tasks.extend(await self.all_teams_finished(game))
-                return tasks
+        if await self.dao.is_team_finished(team, game):
+            # two teams finishing at once must not both see the other one still playing
+            await self.dao.lock_game_progress(game)
+            tasks.view.append(GameFinished(team=team, input_container=input_container))
+            if await self.dao.is_all_team_finished(game):
+                tasks.extend(await self.all_teams_finished(game))
+            return tasks
         return await self.process_plain_level_up(team, game)
 
     async def process_plain_level_up(
@@ -338,6 +336,9 @@ class CheckKeyInteractor(GamePlayBaseInteractor):
                 team=team, game=game, player=player, text="игрок не заявлен на игру, но ввёл ключ"
             )
 
+        # until the commit below, no other key or timer of this team is processed:
+        # each of them has to see the level this one may have moved the team to
+        await self.dao.lock_team_progress(team, game)
         new_key = await self.key_processor.check_key(key=key, player=player, team=team, now=now)
         if new_key is None:
             return []
@@ -388,6 +389,8 @@ class GamePlayTimerInteractor(GamePlayBaseInteractor):
     ) -> None:
         team = await self.dao.get_by_id(team_id)
         game = await self.current_game.get_required_full_game()
+        # held until the commit below, as for a typed key
+        await self.dao.lock_team_progress(team, game)
         level_time = await self.dao.get_current_level_time(team, game)
         effects_list = await self.processor.process(
             team=team,

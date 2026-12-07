@@ -144,6 +144,16 @@ in a REQUEST scope of its own — its own session — so it sees only committed
 data. The unit suite fails on an event without a handler or a container that
 can't build one. See SHEP-0019.
 
+### A lock must last until the commit
+
+Anything that reads state and then writes based on it, while another request may
+do the same, is serialized **by the transaction, not by an in-memory lock**: take
+a Postgres advisory transaction lock (`pg_advisory_xact_lock`) through a dao
+method at the start of the interactor, and let its commit release it. An
+`asyncio.Lock` released before the commit lets the next request read the state
+from before this one's write (issue #421). A game's key or timer starts with
+`dao.lock_team_progress(team, game)`. See SHEP-0020.
+
 ## Use the providers (`IdentityProvider` / `CurrentGameProvider`)
 
 Resolve "who is acting" and "what game is active" through these Protocols

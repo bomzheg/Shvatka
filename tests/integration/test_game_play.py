@@ -18,7 +18,6 @@ from shvatka.core.services.key import KeyProcessor
 from shvatka.core.services.organizers import get_orgs
 from shvatka.core.utils import exceptions
 from shvatka.core.utils.datetime_utils import tz_utc
-from shvatka.core.utils.key_checker_lock import KeyCheckerFactory
 from shvatka.core.views.game import (
     GameLogEvent,
     GameLogType,
@@ -85,14 +84,14 @@ async def test_wrong_key(
     started_game: dto.FullGame,
     dao: HolderDao,
     check_dao: HolderDao,
-    locker: KeyCheckerFactory,
     scheduler: SchedulerMock,
     dishka_request: AsyncContainer,
 ):
     game = started_game
     current_game = CurrentGameProviderMock(game, dao.waiver)
     key_processor = KeyProcessor(
-        dao=GamePlayerDaoImpl(dao), current_game=current_game, locker=locker
+        dao=GamePlayerDaoImpl(dao),
+        current_game=current_game,
     )
     dummy_view = GameViewMock()
     dummy_log = GameLogWriterMock()
@@ -101,7 +100,6 @@ async def test_wrong_key(
     key_checker = CheckKeyInteractor(
         dao=GamePlayerDaoImpl(dao),
         sender=ViewSenderMock(dummy_view, dummy_org_notifier, dummy_log),
-        locker=locker,
         scheduler=scheduler,
         current_game=current_game,
         key_processor=key_processor,
@@ -138,13 +136,13 @@ async def test_bonus_hint_key(
     started_game: dto.FullGame,
     dao: HolderDao,
     check_dao: HolderDao,
-    locker: KeyCheckerFactory,
     scheduler: SchedulerMock,
 ):
     game = started_game
     current_game = CurrentGameProviderMock(game, dao.waiver)
     key_processor = KeyProcessor(
-        dao=GamePlayerDaoImpl(dao), current_game=current_game, locker=locker
+        dao=GamePlayerDaoImpl(dao),
+        current_game=current_game,
     )
     dummy_view = GameViewMock()
     dummy_log = GameLogWriterMock()
@@ -153,7 +151,6 @@ async def test_bonus_hint_key(
     check_key = CheckKeyInteractor(
         dao=GamePlayerDaoImpl(dao),
         sender=ViewSenderMock(dummy_view, dummy_org_notifier, dummy_log),
-        locker=locker,
         scheduler=scheduler,
         current_game=current_game,
         key_processor=key_processor,
@@ -194,7 +191,6 @@ async def test_bonus_hint_key(
 @pytest.mark.asyncio
 async def test_game_play(
     dao: HolderDao,
-    locker: KeyCheckerFactory,
     check_dao: HolderDao,
     scheduler: SchedulerMock,
     author: dto.Player,
@@ -207,7 +203,8 @@ async def test_game_play(
     game = started_game
     current_game = CurrentGameProviderMock(game, dao.waiver)
     key_processor = KeyProcessor(
-        dao=GamePlayerDaoImpl(dao), current_game=current_game, locker=locker
+        dao=GamePlayerDaoImpl(dao),
+        current_game=current_game,
     )
     # delete slytherin from game
     await leave(draco, draco, TeamLeaverImpl(dao))
@@ -235,7 +232,6 @@ async def test_game_play(
     check_key = CheckKeyInteractor(
         dao=GamePlayerDaoImpl(dao),
         sender=ViewSenderMock(dummy_view, dummy_org_notifier, dummy_log),
-        locker=locker,
         scheduler=scheduler,
         current_game=current_game,
         key_processor=key_processor,
@@ -313,7 +309,6 @@ async def test_game_play(
 @pytest.mark.asyncio
 async def test_fast_play_routed_game(
     dao: HolderDao,
-    locker: KeyCheckerFactory,
     check_dao: HolderDao,
     scheduler: SchedulerMock,
     author: dto.Player,
@@ -326,7 +321,8 @@ async def test_fast_play_routed_game(
     game = started_routed_game
     current_game = CurrentGameProviderMock(game, dao.waiver)
     key_processor = KeyProcessor(
-        dao=GamePlayerDaoImpl(dao), current_game=current_game, locker=locker
+        dao=GamePlayerDaoImpl(dao),
+        current_game=current_game,
     )
     # delete slytherin from game
     await leave(draco, draco, TeamLeaverImpl(dao))
@@ -340,7 +336,6 @@ async def test_fast_play_routed_game(
     check_key = CheckKeyInteractor(
         dao=GamePlayerDaoImpl(dao),
         sender=ViewSenderMock(dummy_view, dummy_org_notifier, dummy_log),
-        locker=locker,
         scheduler=scheduler,
         current_game=current_game,
         key_processor=key_processor,
@@ -392,7 +387,6 @@ async def test_fast_play_routed_game(
 @pytest.mark.asyncio
 async def test_cycle_play_routed_game(
     dao: HolderDao,
-    locker: KeyCheckerFactory,
     check_dao: HolderDao,
     scheduler: SchedulerMock,
     author: dto.Player,
@@ -405,7 +399,8 @@ async def test_cycle_play_routed_game(
     game = started_routed_game
     current_game = CurrentGameProviderMock(game, dao.waiver)
     key_processor = KeyProcessor(
-        dao=GamePlayerDaoImpl(dao), current_game=current_game, locker=locker
+        dao=GamePlayerDaoImpl(dao),
+        current_game=current_game,
     )
     # delete slytherin from game
     await leave(draco, draco, TeamLeaverImpl(dao))
@@ -419,7 +414,6 @@ async def test_cycle_play_routed_game(
     check_key = CheckKeyInteractor(
         dao=GamePlayerDaoImpl(dao),
         sender=ViewSenderMock(dummy_view, dummy_org_notifier, dummy_log),
-        locker=locker,
         scheduler=scheduler,
         current_game=current_game,
         key_processor=key_processor,

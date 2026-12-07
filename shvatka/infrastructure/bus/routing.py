@@ -31,14 +31,8 @@ class EventDispatcher:
                     raise ValueError(f"{event.__name__} has a handler in two routers")
                 self.handlers[event] = handler
 
-    def handler_for(self, event: type[Event]) -> type[EventHandler[Any]] | None:
-        for type_ in event.__mro__:
-            if handler := self.handlers.get(type_):
-                return handler
-        return None
-
     async def dispatch(self, event: Event) -> None:
-        handler_type = self.handler_for(type(event))
+        handler_type = self.handlers.get(type(event))
         if handler_type is None:
             logger.warning("no handler for event %s", event)
             return

@@ -58,7 +58,7 @@ def test_every_event_has_exactly_one_handler() -> None:
     dispatcher = EventDispatcher(None, ROUTERS)
 
     events = [e for e in all_subclasses(Event) if e.__module__.startswith("shvatka.")]
-    unhandled = [e for e in events if dispatcher.handler_for(e) is None]
+    unhandled = [e for e in events if e not in dispatcher.handlers]
 
     assert events
 
@@ -92,24 +92,6 @@ async def test_each_event_is_handled_in_a_scope_of_its_own() -> None:
 
     assert recorder.calls == [first, second]
     assert container.scopes == 2
-
-
-@pytest.mark.asyncio
-async def test_a_handler_of_a_base_event_handles_its_subclasses() -> None:
-    class Base(Event):
-        pass
-
-    class Derived(Base):
-        pass
-
-    router = EventRouter()
-    router.register(Base, Recorder)
-    recorder = Recorder()
-    event = Derived()
-
-    await make_dispatcher(router, {Recorder: recorder}).dispatch(event)
-
-    assert recorder.calls == [event]
 
 
 @pytest.mark.asyncio

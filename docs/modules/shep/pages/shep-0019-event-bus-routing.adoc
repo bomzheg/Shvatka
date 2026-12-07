@@ -53,8 +53,9 @@ edge needs its own behaviour (`UsedOneTimeTokenInteractor`,
 `ActionResolvedInteractor`) the router registers a Protocol and every
 container binds an implementation. `EventDispatcher`
 (`infrastructure/bus/routing.py`) merges the routers in `ROUTERS`, refuses an
-event registered twice, and looks a handler up along the event's MRO, so a
-handler of a base event also gets its subclasses.
+event registered twice, and looks a handler up by the event's exact type.
+Events are flat dataclasses; a handler for a base event would only hide which
+handler runs.
 
 === A scope per event
 

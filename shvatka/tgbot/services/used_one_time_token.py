@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from aiogram import Bot
 from aiogram_dialog import BgManagerFactory
 
-from shvatka.infrastructure.bus.in_memory import UsedOneTimeTokenInteractor
+from shvatka.core.interfaces.bus import OneTimeTokenUsed
+from shvatka.core.players.events import UsedOneTimeTokenInteractor
 from shvatka.infrastructure.db.dao.holder import HolderDao
 from shvatka.tgbot import states
 
@@ -14,8 +15,8 @@ class UsedOneTimeTokenInteractorImpl(UsedOneTimeTokenInteractor):
     bot: Bot
     dao: HolderDao
 
-    async def __call__(self, player_id: int) -> None:
-        player = await self.dao.player.get_by_id(player_id)
+    async def __call__(self, event: OneTimeTokenUsed) -> None:
+        player = await self.dao.player.get_by_id(event.player_id)
         user_id = player.get_chat_id()
         if user_id is None:
             return

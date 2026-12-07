@@ -1,4 +1,5 @@
 from shvatka.common.factory import DCFProvider, UrlProvider
+from shvatka.infrastructure.bus.routing import BusProvider
 from shvatka.infrastructure.db.factory import LockProvider
 from shvatka.infrastructure.di.bot import BotProvider
 from shvatka.infrastructure.di.config import ConfigProvider, DbConfigProvider
@@ -54,5 +55,6 @@ def get_providers(paths_env):
         PrinterProvider(),
         LockProvider(),
         NurseryProvider(),
+        BusProvider(),
         SchedulerProvider(),
     ]

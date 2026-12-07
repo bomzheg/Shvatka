@@ -4,6 +4,7 @@ from dishka import Provider, Scope, provide
 
 from shvatka.api.app.dependencies.api_only import MockUsedOneTimeTokenInteractor
 from shvatka.core.models import dto
+from shvatka.core.players.events import UsedOneTimeTokenInteractor
 from shvatka.core.season import dto as season_dto
 from shvatka.core.season.rules import SlotDigest
 from shvatka.core.views.game import (
@@ -19,7 +20,6 @@ from shvatka.core.views.game import (
 )
 from shvatka.core.views.season import Announcement, SeasonAnnouncer
 from shvatka.core.views.team import TeamEvent, TeamNotifier
-from shvatka.infrastructure.bus.in_memory import UsedOneTimeTokenInteractor
 
 
 class NoOpGameView(GameView):

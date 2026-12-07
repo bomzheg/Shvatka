@@ -131,7 +131,8 @@ finishes the job. A legacy handler with no interactor of its own commits right
 after the service it calls. A write that only exists because of how a result
 was delivered (message ids of a post, a dead push subscription) is not the use
 case's: submit an `Event` to the `Bus` and let an interactor of its own commit
-it. See SHEP-0018.
+it. A service that has something to announce returns it (a `TeamEvent`, a
+`GameLogEvent`) and the caller sends it after the commit. See SHEP-0018.
 
 ## Use the providers (`IdentityProvider` / `CurrentGameProvider`)
 

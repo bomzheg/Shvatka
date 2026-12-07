@@ -24,7 +24,6 @@ from shvatka.infrastructure.db.dao.complex.game import GameUpserterImpl
 from shvatka.infrastructure.db.dao.complex.game_play import GamePlayerDaoImpl
 from shvatka.infrastructure.db.dao.complex.waiver import WaiverApproverImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
-from tests.mocks.team_notifier import TeamNotifierMock
 
 
 @pytest_asyncio.fixture
@@ -295,8 +294,10 @@ async def add_waivers(
     dao: HolderDao,
     request_dishka: AsyncContainer,
 ) -> dto.FullGame:
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
-    await join_team(ron, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
+    await join_team(ron, gryffindor, harry, dao.team_player)
+    await dao.commit()
 
     await start_waivers(game, author, dao.game)
     await dao.commit()

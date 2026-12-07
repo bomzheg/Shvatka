@@ -9,7 +9,6 @@ from shvatka.core.players.player import (
     join_team,
     leave,
 )
-from shvatka.core.utils import exceptions
 from shvatka.core.utils.defaults_constants import CAPTAIN_ROLE, DEFAULT_ROLE
 from shvatka.core.utils.exceptions import CantBeAuthor, PermissionsError, PlayerAlreadyInTeam
 from shvatka.core.views.game import GameLogWriter
@@ -17,7 +16,6 @@ from shvatka.infrastructure.db.dao.complex.team import TeamLeaverImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
 from tests.fixtures.player import promote
 from tests.fixtures.team import create_second_team
-from tests.mocks.team_notifier import TeamNotifierMock
 
 
 @pytest.mark.asyncio
@@ -33,19 +31,20 @@ async def test_add_player_to_team(
     assert gryffindor == await get_my_team(harry, dao.team_player)
     assert await get_my_role(harry, dao.team_player) == CAPTAIN_ROLE
 
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
     assert gryffindor == await get_my_team(hermione, dao.team_player)
     assert await dao.team_player.count() == 2
     assert await get_my_role(hermione, dao.team_player) == DEFAULT_ROLE
 
     with pytest.raises(PlayerAlreadyInTeam):
-        await join_team(harry, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+        await join_team(harry, gryffindor, harry, dao.team_player)
 
     with pytest.raises(PermissionsError):
-        await join_team(draco, gryffindor, hermione, dao.team_player, notifier=TeamNotifierMock())
+        await join_team(draco, gryffindor, hermione, dao.team_player)
 
     with pytest.raises(PlayerAlreadyInTeam):
-        await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+        await join_team(hermione, gryffindor, harry, dao.team_player)
 
     with pytest.raises(CantBeAuthor):
         await create_second_team(hermione, dao, game_log)
@@ -62,10 +61,10 @@ async def test_add_player_to_team(
     assert await get_my_role(draco, dao.team_player) == CAPTAIN_ROLE
 
     with pytest.raises(PlayerAlreadyInTeam):
-        await join_team(harry, slytherin, draco, dao.team_player, notifier=TeamNotifierMock())
+        await join_team(harry, slytherin, draco, dao.team_player)
 
     with pytest.raises(PlayerAlreadyInTeam):
-        await join_team(hermione, slytherin, draco, dao.team_player, notifier=TeamNotifierMock())
+        await join_team(hermione, slytherin, draco, dao.team_player)
 
     assert await dao.team_player.count() == 3
 
@@ -84,18 +83,21 @@ async def test_restore_player_to_team(
     assert await dao.team_player.count() == 1
     assert await get_my_role(harry, dao.team_player) == CAPTAIN_ROLE
 
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
 
     assert gryffindor == await get_my_team(hermione, dao.team_player)
     assert await dao.team_player.count() == 2
     assert await get_my_role(hermione, dao.team_player) == DEFAULT_ROLE
 
-    await leave(hermione, harry, TeamLeaverImpl(dao), notifier=TeamNotifierMock())
+    await leave(hermione, harry, TeamLeaverImpl(dao))
+    await dao.commit()
 
     players = await dao.team_player.get_players(gryffindor)
     assert len(players) == 1
-    with pytest.raises(exceptions.PlayerRestoredInTeam):
-        await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    joined = await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
+    assert joined.restored
 
     assert gryffindor == await get_my_team(hermione, dao.team_player)
     assert await dao.team_player.count() == 2
@@ -116,19 +118,24 @@ async def test_no_restore_player_to_team_just_add(
     assert len(players) == 1
     assert players[0].player_id == harry.id
 
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
 
     assert gryffindor == await get_my_team(hermione, dao.team_player)
     assert await get_my_role(hermione, dao.team_player) == DEFAULT_ROLE
 
-    await leave(hermione, hermione, TeamLeaverImpl(dao), notifier=TeamNotifierMock())
+    await leave(hermione, hermione, TeamLeaverImpl(dao))
+    await dao.commit()
 
-    await join_team(hermione, slytherin, draco, dao.team_player, notifier=TeamNotifierMock())
-    await leave(hermione, hermione, TeamLeaverImpl(dao), notifier=TeamNotifierMock())
+    await join_team(hermione, slytherin, draco, dao.team_player)
+    await dao.commit()
+    await leave(hermione, hermione, TeamLeaverImpl(dao))
+    await dao.commit()
 
     players = await dao.team_player.get_players(gryffindor)
     assert len(players) == 1
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
 
     assert gryffindor == await get_my_team(hermione, dao.team_player)
     assert await get_my_role(hermione, dao.team_player) == DEFAULT_ROLE
@@ -142,7 +149,8 @@ async def test_flip_permission(
     dao: HolderDao,
     check_dao: HolderDao,
 ):
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
     permission = enums.TeamPlayerPermission.can_change_team_name
     harry_team_player = await get_full_team_player(harry, gryffindor, dao.team_player)
     hermione_team_player = await get_full_team_player(hermione, gryffindor, dao.team_player)

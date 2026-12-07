@@ -101,6 +101,7 @@ async def set_username_route(
 ) -> None:
     player = await identity.get_required_player()
     await set_player_username(player, body.username, dao.player)
+    await dao.commit()
     raise HTTPException(status_code=200)
 
 

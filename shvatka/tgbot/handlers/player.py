@@ -162,7 +162,9 @@ async def leave_handler(
     if team is None:
         await message.reply("Ты не состоишь в команде")
         return
-    await leave(player, player, team_leaver, notifier=team_notifier)
+    left = await leave(player, player, team_leaver)
+    await team_leaver.commit()
+    await team_notifier.notify(left)
     text = render_leave_confirmation(
         player,
         team,

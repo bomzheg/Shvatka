@@ -49,6 +49,7 @@ async def save_new_username(
     except exceptions.PlayerUsernameOccupied:
         await message.reply("Это имя пользователя уже кем-то занято, попробуй другое")
     else:
+        await holder.commit()
         await manager.switch_to(state=states.ProfileSG.main)
 
 

@@ -105,6 +105,7 @@ class AdminSetPlayerUsernameInteractor:
         if normalized is None:
             raise exceptions.PlayerInvalidUsername(text=f"invalid username {username}")
         await set_player_username(player, normalized, self.dao)
+        await self.dao.commit()
         updated = await self.dao.get_identities_by_id(player.id)
         email = await self.dao.get_email_by_player_id(updated.id)
         return PlayerIdentitiesInfo(player=updated, email=email)
@@ -170,5 +171,7 @@ class AdminMergePlayersInteractor:
             )
         primary = await self.dao.get_identities_by_id(primary_id)
         secondary = await self.dao.get_identities_by_id(secondary_id)
-        await merge_players(primary, secondary, self.game_log, self.dao, timeline=timeline)
+        log_event = await merge_players(primary, secondary, self.dao, timeline=timeline)
+        await self.dao.commit()
+        await self.game_log.log(log_event)
         return await self.dao.get_by_id(primary_id)

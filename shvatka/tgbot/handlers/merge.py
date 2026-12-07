@@ -34,7 +34,9 @@ async def confirm_merge_team(
     primary = await get_team_by_id(callback_data.primary_team_id, dao.team)
     assert primary.captain
     secondary = await get_team_by_id(callback_data.secondary_team_id, dao.team)
-    await merge_teams(primary.captain, primary, secondary, game_log, team_merger)
+    log_event = await merge_teams(primary.captain, primary, secondary, team_merger)
+    await team_merger.commit()
+    await game_log.log(log_event)
     await callback_query.answer("Успешно объединено")
     assert isinstance(callback_query.message, Message)
     await callback_query.message.edit_reply_markup(reply_markup=None)
@@ -55,7 +57,9 @@ async def confirm_merge_players(
 ):
     primary = await dao.player.get_identities_by_id(callback_data.primary_player_id)
     secondary = await dao.player.get_identities_by_id(callback_data.secondary_player_id)
-    await merge_players(primary, secondary, game_log, player_merger)
+    log_event = await merge_players(primary, secondary, player_merger)
+    await player_merger.commit()
+    await game_log.log(log_event)
     await callback_query.answer("Успешно объединено")
     assert isinstance(callback_query.message, Message)
     await callback_query.message.edit_reply_markup(reply_markup=None)

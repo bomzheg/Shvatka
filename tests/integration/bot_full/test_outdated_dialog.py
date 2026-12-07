@@ -22,7 +22,6 @@ from shvatka.tgbot.dialogs.outdated import NOT_IN_TEAM
 from shvatka.tgbot.views.commands import START_COMMAND
 from tests.fixtures.chat_constants import create_tg_chat
 from tests.fixtures.user_constants import create_tg_from_dto
-from tests.mocks.team_notifier import TeamNotifierMock
 
 MY_TEAM_BUTTON = "🚩Моя команда"
 MANAGE_TEAM_BUTTON = "🚩Управление командой"
@@ -54,12 +53,12 @@ async def test_my_team_opened_after_removed_from_team(
     bot_session: BaseSession,
     dao: HolderDao,
 ):
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
     main_menu = await open_main_menu(hermione_client, message_manager)
 
-    await leave(
-        player=hermione, remover=harry, dao=TeamLeaverImpl(dao), notifier=TeamNotifierMock()
-    )
+    await leave(player=hermione, remover=harry, dao=TeamLeaverImpl(dao))
+    await dao.commit()
 
     message_manager.reset_history()
     await hermione_client.click(main_menu, InlineButtonTextLocator(MY_TEAM_BUTTON))
@@ -78,7 +77,8 @@ async def test_captains_bridge_opened_after_removed_from_team(
     bot_session: BaseSession,
     dao: HolderDao,
 ):
-    await join_team(hermione, gryffindor, harry, dao.team_player, notifier=TeamNotifierMock())
+    await join_team(hermione, gryffindor, harry, dao.team_player)
+    await dao.commit()
     await flip_permission(
         actor=await get_full_team_player(harry, gryffindor, dao.team_player),
         team_player=await get_full_team_player(hermione, gryffindor, dao.team_player),
@@ -91,9 +91,8 @@ async def test_captains_bridge_opened_after_removed_from_team(
     await hermione_client.click(main_menu, InlineButtonTextLocator(MANAGE_TEAM_BUTTON))
     captains_bridge = message_manager.last_message()
 
-    await leave(
-        player=hermione, remover=harry, dao=TeamLeaverImpl(dao), notifier=TeamNotifierMock()
-    )
+    await leave(player=hermione, remover=harry, dao=TeamLeaverImpl(dao))
+    await dao.commit()
 
     message_manager.reset_history()
     await hermione_client.click(captains_bridge, InlineButtonTextLocator(PLAYERS_BUTTON))

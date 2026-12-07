@@ -132,9 +132,8 @@ async def merge_teams(
     manager: dto.Player,
     primary: dto.Team,
     secondary: dto.Team,
-    game_log: GameLogWriter,
     dao: TeamMerger,
-):
+) -> GameLogEvent:
     if secondary.has_chat():
         raise SHDataBreach(
             team=secondary,
@@ -152,16 +151,13 @@ async def merge_teams(
     await dao.replace_team_players(primary, secondary)
     await dao.replace_forum_team(primary, secondary)
     await dao.delete(secondary)
-    await dao.commit()
-    await game_log.log(
-        GameLogEvent(
-            GameLogType.TEAMS_MERGED,
-            {
-                "captain": manager.name_mention,
-                "primary_team": primary.name,
-                "secondary_team": secondary.name,
-            },
-        )
+    return GameLogEvent(
+        GameLogType.TEAMS_MERGED,
+        {
+            "captain": manager.name_mention,
+            "primary_team": primary.name,
+            "secondary_team": secondary.name,
+        },
     )
 
 
@@ -170,8 +166,7 @@ async def change_captain(
     actor: dto.Player,
     new_captain_id: int,
     dao: TeamCaptainSetter,
-    notifier: TeamNotifier,
-) -> dto.Team:
+) -> CaptainChanged:
     players = await dao.get_players(team)
     target = next((tp for tp in players if tp.player_id == new_captain_id), None)
     if target is None:
@@ -196,17 +191,12 @@ async def change_captain(
         previous = next((tp for tp in players if tp.player_id == old_captain.id), None)
         if previous is not None and previous.role == CAPTAIN_ROLE:
             await dao.change_role(previous, DEFAULT_ROLE)
-    await dao.commit()
-    updated = await dao.get_by_id(team.id)
-    await notifier.notify(
-        CaptainChanged(
-            team=updated,
-            actor=actor,
-            new_captain=target.player,
-            old_captain=old_captain,
-        )
+    return CaptainChanged(
+        team=await dao.get_by_id(team.id),
+        actor=actor,
+        new_captain=target.player,
+        old_captain=old_captain,
     )
-    return updated
 
 
 def check_can_change_captain(actor: dto.Player, team: dto.Team) -> None:

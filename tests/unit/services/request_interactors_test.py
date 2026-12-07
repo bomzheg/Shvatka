@@ -30,6 +30,7 @@ from shvatka.core.utils.exceptions import (
     RequestNotPending,
     RequestPermissionError,
 )
+from shvatka.core.views.game import GameLogEvent, GameLogType
 
 
 def _player(id_: int, username: str = "p") -> dto.Player:
@@ -377,6 +378,14 @@ async def test_decline_invite_wrong_actor_forbidden() -> None:
         await interactor(FakeIdentity(_player(7)), request_id=1)
 
 
+class FakeGameLog:
+    def __init__(self) -> None:
+        self.events: list[GameLogEvent] = []
+
+    async def log(self, log_event: GameLogEvent) -> None:
+        self.events.append(log_event)
+
+
 def _accept_interactor(
     requests: FakeRequests,
     *,
@@ -384,6 +393,7 @@ def _accept_interactor(
     team_dao=None,
     player_dao=None,
     player_promoter=None,
+    game_log: FakeGameLog | None = None,
     bus: FakeBus | None = None,
 ) -> AcceptRequestInteractor:
     return AcceptRequestInteractor(
@@ -397,7 +407,7 @@ def _accept_interactor(
         team_merger=SimpleNamespace(),
         player_merger=SimpleNamespace(),
         player_promoter=player_promoter or SimpleNamespace(),
-        game_log=SimpleNamespace(),
+        game_log=game_log or FakeGameLog(),
         team_notifier=SimpleNamespace(),
         org_notifier=SimpleNamespace(),
         bus=bus or FakeBus(),
@@ -546,7 +556,9 @@ async def test_accept_promotion_promotes_target() -> None:
     assert updated.status == RequestStatus.accepted
     assert updated.responder_id == 2
     assert promoter.promoted == [(1, 2)]
-    assert promoter.commits == 1
+    # one transaction: the resolution, the notification and the promotion
+    assert requests.commits == 1
+    assert promoter.commits == 0
     assert notifications.created[0]["recipient_id"] == 1
     assert bus.events == [ActionRequestResolved(request_id=1)]
 
@@ -690,23 +702,30 @@ async def test_accept_team_merge_performs_merge(monkeypatch: pytest.MonkeyPatch)
     requests.rows[1] = _team_merge_request()
     merged = []
 
-    async def fake_merge_teams(manager, primary_, secondary_, game_log, dao) -> None:
+    log_event = GameLogEvent(GameLogType.TEAMS_MERGED, {})
+
+    async def fake_merge_teams(manager, primary_, secondary_, dao) -> GameLogEvent:
         merged.append((manager, primary_, secondary_))
+        return log_event
 
     monkeypatch.setattr(request_interactors, "merge_teams", fake_merge_teams)
     notifications = FakeNotifications()
     bus = FakeBus()
+    game_log = FakeGameLog()
     interactor = _accept_interactor(
         requests,
         notifications=notifications,
         team_dao=FakeTeamDao(primary, secondary),
         player_dao=FakePlayerDao({1: cap}),
+        game_log=game_log,
         bus=bus,
     )
     updated = await interactor(FakeIdentity(admin, superuser=True), request_id=1)
     assert updated.status == RequestStatus.accepted
     assert updated.responder_id == 42
     assert merged == [(cap, primary, secondary)]
+    assert requests.commits == 1
+    assert game_log.events == [log_event]
     assert notifications.created[0]["recipient_id"] == 1
     assert bus.events == [ActionRequestResolved(request_id=1)]
 
@@ -728,8 +747,9 @@ async def test_accept_player_merge_performs_merge(monkeypatch: pytest.MonkeyPatc
     )
     merged = []
 
-    async def fake_merge_players(primary, secondary, game_log, dao, timeline=None) -> None:
+    async def fake_merge_players(primary, secondary, dao, timeline=None) -> GameLogEvent:
         merged.append((primary, secondary, timeline))
+        return GameLogEvent(GameLogType.PLAYERS_MERGED, {})
 
     monkeypatch.setattr(request_interactors, "merge_players", fake_merge_players)
     bus = FakeBus()
@@ -759,8 +779,9 @@ async def test_accept_player_merge_forwards_timeline(monkeypatch: pytest.MonkeyP
     )
     passed_timelines = []
 
-    async def fake_merge_players(primary, secondary, game_log, dao, timeline=None) -> None:
+    async def fake_merge_players(primary, secondary, dao, timeline=None) -> GameLogEvent:
         passed_timelines.append(timeline)
+        return GameLogEvent(GameLogType.PLAYERS_MERGED, {})
 
     monkeypatch.setattr(request_interactors, "merge_players", fake_merge_players)
     interactor = _accept_interactor(requests, player_dao=FakePlayerDao({3: player, 8: forum_copy}))

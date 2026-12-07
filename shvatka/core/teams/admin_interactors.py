@@ -1,4 +1,3 @@
-import contextlib
 import logging
 from dataclasses import dataclass
 
@@ -19,7 +18,6 @@ from shvatka.core.teams.adapters import (
 )
 from shvatka.core.utils import exceptions
 from shvatka.core.utils.defaults_constants import DEFAULT_ROLE
-from shvatka.core.utils.exceptions import PlayerRestoredInTeam
 from shvatka.core.views.game import GameLogWriter
 from shvatka.core.views.team import TeamNotifier
 
@@ -42,7 +40,9 @@ class AdminMergeTeamsInteractor:
             )
         primary = await self.dao.get_by_id(primary_id)
         secondary = await self.dao.get_by_id(secondary_id)
-        await merge_teams(actor, primary, secondary, self.game_log, self.dao)
+        log_event = await merge_teams(actor, primary, secondary, self.dao)
+        await self.dao.commit()
+        await self.game_log.log(log_event)
         return await self.dao.get_by_id(primary_id)
 
 
@@ -57,7 +57,10 @@ class AdminChangeTeamCaptainInteractor:
         logger.warning(
             "admin %s makes player %s the captain of team %s", admin.id, player_id, team_id
         )
-        return await change_captain(team, admin, player_id, self.dao, self.notifier)
+        changed = await change_captain(team, admin, player_id, self.dao)
+        await self.dao.commit()
+        await self.notifier.notify(changed)
+        return changed.team
 
 
 @dataclass
@@ -79,19 +82,14 @@ class AdminAddPlayerToTeamInteractor:
         team = await self.team_dao.get_by_id(team_id)
         player = await self.player_dao.get_by_id(player_id)
         logger.warning("admin %s adds player %s to team %s", admin.id, player_id, team_id)
-        with contextlib.suppress(PlayerRestoredInTeam):
-            await superuser_force_join_team(
-                player,
-                team,
-                admin,
-                self.dao,
-                notifier=self.notifier,
-                role=role or DEFAULT_ROLE,
-            )
+        joined = await superuser_force_join_team(
+            player, team, admin, self.dao, role=role or DEFAULT_ROLE
+        )
         if emoji is not None:
             team_player = await self.dao.get_team_player(player)
             await self.dao.change_emoji(team_player, emoji)
-            await self.dao.commit()
+        await self.dao.commit()
+        await self.notifier.notify(joined)
         return await get_full_team_player(player, team, self.dao)
 
 
@@ -105,4 +103,6 @@ class AdminRemovePlayerFromTeamInteractor:
         admin = await identity.get_superuser()
         player = await self.player_dao.get_by_id(player_id)
         logger.warning("admin %s removes player %s from their team", admin.id, player_id)
-        await superuser_force_leave(player, admin, self.dao, notifier=self.notifier)
+        left = await superuser_force_leave(player, admin, self.dao)
+        await self.dao.commit()
+        await self.notifier.notify(left)

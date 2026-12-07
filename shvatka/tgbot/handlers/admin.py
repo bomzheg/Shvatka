@@ -33,7 +33,9 @@ async def merge_teams_command(
     primary = await get_team_by_id(new_id, dao.team)
     assert primary.captain
     secondary = await get_team_by_id(old_id, dao.team)
-    await merge_teams(primary.captain, primary, secondary, game_log, team_merger)
+    log_event = await merge_teams(primary.captain, primary, secondary, team_merger)
+    await team_merger.commit()
+    await game_log.log(log_event)
     await message.reply(f"Успешно объединены {primary.name} и {secondary.name}")
 
 

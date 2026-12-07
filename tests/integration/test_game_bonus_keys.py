@@ -223,7 +223,9 @@ async def test_game_key_counts_once_per_game(
     for key in ("SH123", "SH321"):
         await check_key(key=key, input_container=MockInputContainer(), identity=identity)
     view.effects_key_calls.clear()
-    view.send_puzzle_calls.clear()
+    view.assert_send_only_puzzle(gryffindor, game.levels[1])
+    # the scheduler mock lives for the whole session: leave nothing in it
+    scheduler.assert_one_planned_hint(game.levels[1], gryffindor, 1)
 
     await check_key(key=GAME_KEY, input_container=MockInputContainer(), identity=identity)
 
@@ -231,6 +233,7 @@ async def test_game_key_counts_once_per_game(
         expected_key(GAME_KEY, enums.KeyType.game_bonus, 1, harry, gryffindor, is_duplicate=True)
     )
     view.assert_no_unchecked()
+    scheduler.assert_no_unchecked()
     assert await bonus_minutes(check_dao, gryffindor, game) == [3]
 
     keys = await get_typed_keys(
@@ -281,8 +284,9 @@ async def test_wrong_key_stays_a_wrong_key_of_the_level(
     locker: KeyCheckerFactory,
     scheduler: SchedulerMock,
 ):
+    game = started_game_with_game_keys
     view = GameViewMock()
-    check_key = build_key_checker(started_game_with_game_keys, dao, locker, scheduler, view)
+    check_key = build_key_checker(game, dao, locker, scheduler, view)
     identity = MockIdentityProvider(player=harry, team=gryffindor)
 
     await check_key(key="SHWRONG", input_container=MockInputContainer(), identity=identity)
@@ -295,9 +299,12 @@ async def test_wrong_key_stays_a_wrong_key_of_the_level(
     for key in ("SH123", "SH321"):
         await check_key(key=key, input_container=MockInputContainer(), identity=identity)
     view.effects_key_calls.clear()
-    view.send_puzzle_calls.clear()
+    view.assert_send_only_puzzle(gryffindor, game.levels[1])
+    # the scheduler mock lives for the whole session: leave nothing in it
+    scheduler.assert_one_planned_hint(game.levels[1], gryffindor, 1)
 
     # duplicates of wrong keys are counted per level, as before
     await check_key(key="SHWRONG", input_container=MockInputContainer(), identity=identity)
     view.assert_wrong_key_only(expected_key("SHWRONG", enums.KeyType.wrong, 1, harry, gryffindor))
     view.assert_no_unchecked()
+    scheduler.assert_no_unchecked()

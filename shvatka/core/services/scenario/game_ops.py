@@ -1,8 +1,10 @@
 from adaptix import Retort
+from adaptix.load_error import LoadExceptionGroup
 
 from shvatka.core.interfaces.dal.game import GameConditionsWriter
 from shvatka.core.models import dto
 from shvatka.core.models.dto import scn
+from shvatka.core.utils import exceptions
 
 
 def parse_game(game: scn.RawGameScenario, retort: Retort) -> scn.GameScenario:
@@ -10,7 +12,22 @@ def parse_game(game: scn.RawGameScenario, retort: Retort) -> scn.GameScenario:
 
 
 def parse_uploaded_game(game: scn.RawGameScenario, retort: Retort) -> scn.UploadedGameScenario:
-    return retort.load(game.scn, scn.UploadedGameScenario)
+    try:
+        return retort.load(game.scn, scn.UploadedGameScenario)
+    except LoadExceptionGroup as e:
+        # adaptix collects what a field loader raised: a rule of the scenario
+        # (level, game keys) has to reach the author as itself
+        domain_errors, _ = e.split(exceptions.SHError)
+        if domain_errors is None:
+            raise
+        raise _first_error(domain_errors) from e
+
+
+def _first_error(group: BaseExceptionGroup) -> BaseException:
+    first = group.exceptions[0]
+    if isinstance(first, BaseExceptionGroup):
+        return _first_error(first)
+    return first
 
 
 def serialize(game: scn.FullGameScenario, retort: Retort) -> dict:

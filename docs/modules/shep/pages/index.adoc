@@ -101,7 +101,7 @@ came out of it*.
 
 | xref:shep-0018-commit-only-in-interactors.adoc[SHEP-0018]
 | Commit only in interactors
-| Accepted, partially implemented
+| Accepted, implemented
 |===
 
 == Status vocabulary

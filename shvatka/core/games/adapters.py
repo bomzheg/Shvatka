@@ -124,6 +124,16 @@ class GameReleaseReader(GameByIdGetter, GameReleaseGetter, Protocol):
     pass
 
 
+class ReleasePostWriter(Committer, Protocol):
+    """The messages a release was shown as: the view's memory, not the game's."""
+
+    async def save_release_post(self, game_id: int, messages: list[dto.BotMessage]) -> None:
+        raise NotImplementedError
+
+    async def clear_release_post(self, game_id: int) -> None:
+        raise NotImplementedError
+
+
 class GameReleaseEditor(
     GameByIdGetter,
     GameReleaseSaver,

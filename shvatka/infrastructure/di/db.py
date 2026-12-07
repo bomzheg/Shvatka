@@ -4,7 +4,7 @@ from dishka import AnyOf, Provider, Scope, provide
 from redis.asyncio.client import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from shvatka.core.games.adapters import GameDraftEditor, MyGamesReader
+from shvatka.core.games.adapters import GameDraftEditor, MyGamesReader, ReleasePostWriter
 from shvatka.core.interfaces.dal.complex import (
     GamePackager,
     GameStatDao,
@@ -22,6 +22,7 @@ from shvatka.core.interfaces.dal.team import TeamCreator
 from shvatka.core.interfaces.dal.waiver import GameWaiversGetter, WaiverApprover, WaiverGetter
 from shvatka.core.levels.adapters import FreeLevelCreator, LevelScenarioEditor
 from shvatka.core.notifications.adapters import (
+    ExpiredPushSubscriptionDisabler,
     NotificationMarker,
     NotificationReader,
     NotificationWriter,
@@ -107,7 +108,7 @@ class DAOProvider(Provider):
         return HolderDao(session=session, redis=redis, level_test=level_test)
 
     @provide
-    async def get_game_dao(self, holder: HolderDao) -> dao.GameDao:
+    async def get_game_dao(self, holder: HolderDao) -> AnyOf[dao.GameDao, ReleasePostWriter]:
         return holder.game
 
     @provide
@@ -190,7 +191,7 @@ class DAOProvider(Provider):
     @provide
     async def push_subscription_dao(
         self, pool: async_sessionmaker[AsyncSession]
-    ) -> AsyncIterable[dao.PushSubscriptionDAO]:
+    ) -> AsyncIterable[AnyOf[dao.PushSubscriptionDAO, ExpiredPushSubscriptionDisabler]]:
         async with pool() as session:
             yield dao.PushSubscriptionDAO(session=session)
 

@@ -26,6 +26,11 @@ class NotificationReader(Protocol):
         raise NotImplementedError
 
 
+class ExpiredPushSubscriptionDisabler(Committer, Protocol):
+    async def disable_by_endpoint(self, endpoint: str) -> None:
+        raise NotImplementedError
+
+
 class NotificationMarker(Committer, Protocol):
     async def mark_read(self, player_id: int, notification_ids: Collection[int]) -> None:
         raise NotImplementedError

@@ -5,7 +5,7 @@
 |===
 | SHEP | 0018
 | Title | Commit only in interactors
-| Status | `Accepted, partially implemented`
+| Status | `Accepted, implemented`
 | Created | 2026-12-06
 | Updated | 2026-12-06
 | Related | issue #426
@@ -113,7 +113,7 @@ gets an interactor, the commit moves with it.
 | Waivers (`replace_team_waivers`) and infrastructure writes reached from
   interactors become bus events: release post ids
   (`GameBotReleasePublisher`), web notifications, dead push subscriptions.
-| ⏳ not started
+| ✅ done
 |===
 
 == Deviations from the plan
@@ -128,8 +128,21 @@ gets an interactor, the commit moves with it.
 * `PlayerRestoredInTeam` no longer escapes `join_team`: it was raised after a
   commit and a notification, which a non-committing service cannot do.
   `PlayerJoinedTeam.restored` carries the same fact.
+* Phase 3: the events are `ReleasePosted` / `ReleaseTakenDown`,
+  `NotificationsIssued` and `PushSubscriptionsExpired`
+  (`core/interfaces/bus.py`), handled by `SaveReleasePostInteractor`,
+  `ClearReleasePostInteractor`, `IssueNotificationsInteractor` and
+  `DisableExpiredPushSubscriptionsInteractor`. `InMemoryBus` logs a failing
+  handler and goes on, which keeps these writes best-effort as they were.
+  `PushSubscriptionDAO` keeps its dedicated session, so disabling a
+  subscription still never commits the request's transaction.
 
 == Open questions
 
 * Should the remaining legacy-only services lose their commit before their
   flows get interactors, to make the rule absolute?
+* `HintSender` still commits renewed telegram `file_id`s itself. It does so on
+  a session of its own (`tgbot/main_factory.py`), so it never touches the
+  transaction of the use case it serves; the request-scoped `Bus` would
+  bring it back into that session. Moving it needs a handler with its own
+  session first.

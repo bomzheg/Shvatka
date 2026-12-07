@@ -6,6 +6,8 @@ import pytest
 
 from shvatka.api.app.utils.push import PushMessage, PushUrgency
 from shvatka.api.app.utils.web_input import WebOrgNotifier
+from shvatka.core.interfaces.bus import Event, NotificationsIssued
+from shvatka.core.notifications.interactors import IssueNotificationsInteractor
 from shvatka.core.views.game import LevelTestCompleted, LevelUp, NewOrg
 
 
@@ -29,6 +31,17 @@ class FakeNotificationDao:
         self.commits += 1
 
 
+class NotificationsBus:
+    """Runs the real handler, as `InMemoryBus` does for `NotificationsIssued`."""
+
+    def __init__(self, dao: FakeNotificationDao) -> None:
+        self.handler = IssueNotificationsInteractor(dao=dao)
+
+    async def submit(self, event: Event) -> None:
+        assert isinstance(event, NotificationsIssued)
+        await self.handler(event)
+
+
 def _org(player_id: int):
     return SimpleNamespace(player=SimpleNamespace(id=player_id, name_mention="org"))
 
@@ -41,7 +54,7 @@ def _data(message: PushMessage) -> dict:
 @pytest.mark.asyncio
 async def test_level_up_pushes_to_all_orgs() -> None:
     sender = FakePushSender()
-    notifier = WebOrgNotifier(sender, FakeNotificationDao())
+    notifier = WebOrgNotifier(sender, NotificationsBus(FakeNotificationDao()))
     team = SimpleNamespace(id=7, name="Gryffindor")
     level = SimpleNamespace(db_id=3, name_id="lvl-1", number_in_game=0)
     event = LevelUp(orgs_list=[_org(1), _org(2)], team=team, new_level=level)
@@ -59,7 +72,7 @@ async def test_level_up_pushes_to_all_orgs() -> None:
 @pytest.mark.asyncio
 async def test_level_up_uses_name_id_without_number() -> None:
     sender = FakePushSender()
-    notifier = WebOrgNotifier(sender, FakeNotificationDao())
+    notifier = WebOrgNotifier(sender, NotificationsBus(FakeNotificationDao()))
     team = SimpleNamespace(id=7, name="Gryffindor")
     level = SimpleNamespace(db_id=3, name_id="secret-lvl", number_in_game=None)
     event = LevelUp(orgs_list=[_org(1)], team=team, new_level=level)
@@ -74,7 +87,7 @@ async def test_level_up_uses_name_id_without_number() -> None:
 async def test_new_org_pushes_to_all_orgs() -> None:
     sender = FakePushSender()
     notification_dao = FakeNotificationDao()
-    notifier = WebOrgNotifier(sender, notification_dao)
+    notifier = WebOrgNotifier(sender, NotificationsBus(notification_dao))
     game = SimpleNamespace(id=5, name="My Game")
     new_org = SimpleNamespace(id=9, player=SimpleNamespace(id=42, name_mention="newbie"))
     event = NewOrg(orgs_list=[_org(1), _org(2)], game=game, org=new_org)
@@ -98,7 +111,7 @@ async def test_new_org_pushes_to_all_orgs() -> None:
 @pytest.mark.asyncio
 async def test_level_test_completed_pushes_to_all_orgs() -> None:
     sender = FakePushSender()
-    notifier = WebOrgNotifier(sender, FakeNotificationDao())
+    notifier = WebOrgNotifier(sender, NotificationsBus(FakeNotificationDao()))
     tester = SimpleNamespace(player=SimpleNamespace(id=42, name_mention="tester"))
     suite = SimpleNamespace(level=SimpleNamespace(name_id="lvl-1"), tester=tester)
     result = SimpleNamespace(td=timedelta(minutes=2, seconds=5))
@@ -116,7 +129,7 @@ async def test_level_test_completed_pushes_to_all_orgs() -> None:
 @pytest.mark.asyncio
 async def test_org_pushes_keep_the_in_game_defaults() -> None:
     sender = FakePushSender()
-    notifier = WebOrgNotifier(sender, FakeNotificationDao())
+    notifier = WebOrgNotifier(sender, NotificationsBus(FakeNotificationDao()))
     team = SimpleNamespace(id=7, name="Gryffindor")
     level = SimpleNamespace(db_id=3, name_id="lvl-1", number_in_game=0)
     event = LevelUp(orgs_list=[_org(1)], team=team, new_level=level)

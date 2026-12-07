@@ -1,5 +1,8 @@
-from dataclasses import dataclass
-from typing import Protocol
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+from shvatka.core.models import dto
+from shvatka.core.models.enums.notification import NotificationSeverity, NotificationType
 
 
 @dataclass(kw_only=True, frozen=True, slots=True)
@@ -15,6 +18,31 @@ class OneTimeTokenUsed(Event):
 @dataclass(kw_only=True, frozen=True, slots=True)
 class ActionRequestResolved(Event):
     request_id: int
+
+
+@dataclass(kw_only=True, frozen=True, slots=True)
+class NotificationsIssued(Event):
+    recipient_ids: frozenset[int]
+    type_: NotificationType
+    severity: NotificationSeverity
+    actor_id: int | None
+    payload: dict[str, Any] = field(default_factory=dict, hash=False)
+
+
+@dataclass(kw_only=True, frozen=True, slots=True)
+class ReleasePosted(Event):
+    game_id: int
+    messages: tuple[dto.BotMessage, ...]
+
+
+@dataclass(kw_only=True, frozen=True, slots=True)
+class ReleaseTakenDown(Event):
+    game_id: int
+
+
+@dataclass(kw_only=True, frozen=True, slots=True)
+class PushSubscriptionsExpired(Event):
+    endpoints: tuple[str, ...]
 
 
 class Bus(Protocol):

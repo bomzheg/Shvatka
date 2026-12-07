@@ -7,6 +7,9 @@ from pywebpush import WebPushException
 from shvatka.api.app.config.models.push import PushConfig
 from shvatka.api.app.utils import push as push_module
 from shvatka.api.app.utils.push import TEAM_TTL, PushMessage, PushUrgency, WebPushSender
+from shvatka.core.interfaces.bus import PushSubscriptionsExpired
+from shvatka.core.notifications.interactors import DisableExpiredPushSubscriptionsInteractor
+from tests.mocks.bus import BusMock
 
 CONFIG = PushConfig(
     vapid_public_key="public",
@@ -55,7 +58,7 @@ async def test_pushes_go_together_not_one_after_another(monkeypatch) -> None:
         in_flight -= 1
 
     monkeypatch.setattr(push_module, "webpush", slow_webpush)
-    sender = WebPushSender(config=CONFIG, dao=FakeDao())
+    sender = WebPushSender(config=CONFIG, dao=FakeDao(), bus=BusMock())
 
     await sender.send_many([subscription(i) for i in range(5)], MESSAGE)
 
@@ -70,7 +73,7 @@ async def test_every_subscription_is_pushed_to(monkeypatch) -> None:
         "webpush",
         lambda **kwargs: endpoints.append(kwargs["subscription_info"]["endpoint"]),
     )
-    sender = WebPushSender(config=CONFIG, dao=FakeDao())
+    sender = WebPushSender(config=CONFIG, dao=FakeDao(), bus=BusMock())
 
     await sender.send_many([subscription(1), subscription(2)], MESSAGE)
 
@@ -88,13 +91,13 @@ async def test_gone_subscription_is_disabled_once(monkeypatch, status_code: int)
             raise expired(status_code)
 
     monkeypatch.setattr(push_module, "webpush", webpush_mock)
-    dao = FakeDao()
-    sender = WebPushSender(config=CONFIG, dao=dao)
+    bus = BusMock()
+    sender = WebPushSender(config=CONFIG, dao=FakeDao(), bus=bus)
 
     await sender.send_many([subscription(1), subscription(2)], MESSAGE)
 
-    assert dao.disabled == ["https://push.example.com/2"]
-    assert dao.commits == 1
+    # the sender writes nothing itself: an interactor of its own disables them
+    assert bus.events == [PushSubscriptionsExpired(endpoints=("https://push.example.com/2",))]
 
 
 @pytest.mark.asyncio
@@ -108,13 +111,13 @@ async def test_one_broken_push_does_not_stop_the_others(monkeypatch) -> None:
         delivered.append(endpoint)
 
     monkeypatch.setattr(push_module, "webpush", webpush_mock)
-    dao = FakeDao()
-    sender = WebPushSender(config=CONFIG, dao=dao)
+    bus = BusMock()
+    sender = WebPushSender(config=CONFIG, dao=FakeDao(), bus=bus)
 
     await sender.send_many([subscription(1), subscription(2)], MESSAGE)
 
     assert delivered == ["https://push.example.com/2"]
-    assert dao.disabled == [], "a provider having a bad day is not an expired subscription"
+    assert bus.events == [], "a provider having a bad day is not an expired subscription"
 
 
 @pytest.mark.asyncio
@@ -122,7 +125,7 @@ async def test_nothing_sent_when_push_is_not_configured(monkeypatch) -> None:
     monkeypatch.setattr(
         push_module, "webpush", lambda **kwargs: pytest.fail("push must stay silent")
     )
-    sender = WebPushSender(config=PushConfig(), dao=FakeDao())
+    sender = WebPushSender(config=PushConfig(), dao=FakeDao(), bus=BusMock())
 
     await sender.send_to_players([1, 2], MESSAGE)
 
@@ -131,7 +134,7 @@ async def test_nothing_sent_when_push_is_not_configured(monkeypatch) -> None:
 async def test_urgency_and_ttl_reach_the_push_service(monkeypatch) -> None:
     sent: list[dict] = []
     monkeypatch.setattr(push_module, "webpush", lambda **kwargs: sent.append(kwargs))
-    sender = WebPushSender(config=CONFIG, dao=FakeDao())
+    sender = WebPushSender(config=CONFIG, dao=FakeDao(), bus=BusMock())
     message = PushMessage(
         title="Новая подсказка",
         body="подсказка #1",
@@ -149,7 +152,7 @@ async def test_urgency_and_ttl_reach_the_push_service(monkeypatch) -> None:
 async def test_a_push_is_normal_urgency_and_dies_in_ten_minutes_by_default(monkeypatch) -> None:
     sent: list[dict] = []
     monkeypatch.setattr(push_module, "webpush", lambda **kwargs: sent.append(kwargs))
-    sender = WebPushSender(config=CONFIG, dao=FakeDao())
+    sender = WebPushSender(config=CONFIG, dao=FakeDao(), bus=BusMock())
 
     await sender.send_many([subscription(1)], MESSAGE)
 
@@ -162,3 +165,25 @@ def test_delivery_is_not_told_to_the_browser() -> None:
 
     assert "urgency" not in message.to_json()
     assert "ttl" not in message.to_json()
+
+
+@pytest.mark.asyncio
+async def test_expired_subscriptions_are_disabled_in_one_commit() -> None:
+    dao = FakeDao()
+    interactor = DisableExpiredPushSubscriptionsInteractor(dao=dao)
+
+    await interactor(PushSubscriptionsExpired(endpoints=("https://push.example.com/2",)))
+
+    assert dao.disabled == ["https://push.example.com/2"]
+    assert dao.commits == 1
+
+
+@pytest.mark.asyncio
+async def test_nothing_expired_writes_nothing() -> None:
+    dao = FakeDao()
+
+    await DisableExpiredPushSubscriptionsInteractor(dao=dao)(
+        PushSubscriptionsExpired(endpoints=())
+    )
+
+    assert dao.commits == 0

@@ -1,7 +1,8 @@
 import logging
 from dataclasses import dataclass
 
-from shvatka.core.games.adapters import GameReleaseEditor, GameReleaseReader
+from shvatka.core.games.adapters import GameReleaseEditor, GameReleaseReader, ReleasePostWriter
+from shvatka.core.interfaces.bus import ReleasePosted, ReleaseTakenDown
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.models import dto
 from shvatka.core.models.dto import hints
@@ -95,3 +96,21 @@ class DeleteGameReleaseInteractor:
         await self.dao.delete_release(game)
         await self.dao.commit()
         await self.publisher.unpublish(game)
+
+
+@dataclass
+class SaveReleasePostInteractor:
+    dao: ReleasePostWriter
+
+    async def __call__(self, event: ReleasePosted) -> None:
+        await self.dao.save_release_post(event.game_id, list(event.messages))
+        await self.dao.commit()
+
+
+@dataclass
+class ClearReleasePostInteractor:
+    dao: ReleasePostWriter
+
+    async def __call__(self, event: ReleaseTakenDown) -> None:
+        await self.dao.clear_release_post(event.game_id)
+        await self.dao.commit()

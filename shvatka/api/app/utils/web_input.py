@@ -4,13 +4,13 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from shvatka.api.app.utils.push import TEAM_TTL, PushMessage, PushUrgency, WebPushSender
+from shvatka.core.interfaces.bus import Bus, NotificationsIssued
 from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.game_play import GamePreparer
 from shvatka.core.interfaces.dal.player import TeamPlayersGetter
 from shvatka.core.models import dto
 from shvatka.core.models.dto import action
 from shvatka.core.models.enums.notification import NotificationSeverity, NotificationType
-from shvatka.core.notifications.adapters import NotificationWriter
 from shvatka.core.season import dto as season_dto
 from shvatka.core.season.rules import SlotDigest
 from shvatka.core.views.game import (
@@ -216,9 +216,9 @@ class WebGameReleasePublisher(GameReleasePublisher):
 
 
 class WebOrgNotifier(OrgNotifier):
-    def __init__(self, push_sender: WebPushSender, notification_dao: NotificationWriter) -> None:
+    def __init__(self, push_sender: WebPushSender, bus: Bus) -> None:
         self.push_sender = push_sender
-        self.notification_dao = notification_dao
+        self.bus = bus
 
     async def notify(self, event: Event) -> None:
         match event:
@@ -257,9 +257,9 @@ class WebOrgNotifier(OrgNotifier):
 
     async def _notify_new_org(self, event: NewOrg) -> None:
         recipient_ids = {org.player.id for org in event.orgs_list} | {event.org.player.id}
-        try:
-            await self.notification_dao.create_for_recipients(
-                recipient_ids=recipient_ids,
+        await self.bus.submit(
+            NotificationsIssued(
+                recipient_ids=frozenset(recipient_ids),
                 type_=NotificationType.org_added,
                 severity=NotificationSeverity.normal,
                 actor_id=event.org.player.id,
@@ -270,9 +270,7 @@ class WebOrgNotifier(OrgNotifier):
                     "org_name": event.org.player.name_mention,
                 },
             )
-            await self.notification_dao.commit()
-        except Exception as e:
-            logger.exception("failed to persist org_added notifications", exc_info=e)
+        )
         await self._notify_orgs(
             event,
             PushMessage(
@@ -317,11 +315,11 @@ class WebOrgNotifier(OrgNotifier):
 class WebTeamNotifier(TeamNotifier):
     def __init__(
         self,
-        notification_dao: NotificationWriter,
+        bus: Bus,
         team_players_dao: TeamPlayersGetter,
         push_sender: WebPushSender,
     ) -> None:
-        self.notification_dao = notification_dao
+        self.bus = bus
         self.team_players_dao = team_players_dao
         self.push_sender = push_sender
 
@@ -342,17 +340,15 @@ class WebTeamNotifier(TeamNotifier):
         recipient_ids = await self._team_member_ids(event.team)
         if not recipient_ids:
             return
-        try:
-            await self.notification_dao.create_for_recipients(
-                recipient_ids=recipient_ids,
+        await self.bus.submit(
+            NotificationsIssued(
+                recipient_ids=frozenset(recipient_ids),
                 type_=spec.type,
                 severity=spec.severity,
                 actor_id=event.actor.id,
                 payload=spec.payload,
             )
-            await self.notification_dao.commit()
-        except Exception as e:
-            logger.exception("failed to persist team notifications", exc_info=e)
+        )
         await self.push_sender.send_to_players(player_ids=recipient_ids, message=spec.push)
 
     async def _team_member_ids(self, team: dto.Team) -> set[int]:

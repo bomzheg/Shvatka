@@ -12,8 +12,8 @@ from shvatka.api.app.utils.web_input import (
     WebSeasonAnnouncer,
     WebTeamNotifier,
 )
+from shvatka.core.interfaces.bus import Bus
 from shvatka.core.interfaces.current_game import CurrentGameProvider
-from shvatka.core.notifications.adapters import NotificationWriter
 from shvatka.infrastructure.db.dao.holder import HolderDao
 from shvatka.infrastructure.db.dao.rdb.push_subscription import PushSubscriptionDAO
 
@@ -26,8 +26,8 @@ class OtherApiProvider(Provider):
         return ApiInput()
 
     @provide
-    def push_sender(self, config: ApiConfig, dao: PushSubscriptionDAO) -> WebPushSender:
-        return WebPushSender(config=config.api.push, dao=dao)
+    def push_sender(self, config: ApiConfig, dao: PushSubscriptionDAO, bus: Bus) -> WebPushSender:
+        return WebPushSender(config=config.api.push, dao=dao, bus=bus)
 
     @provide
     def view(self, push_sender: WebPushSender, current_game: CurrentGameProvider) -> WebGameView:
@@ -50,20 +50,18 @@ class OtherApiProvider(Provider):
         return WebSeasonAnnouncer()
 
     @provide
-    def org_notifier(
-        self, push_sender: WebPushSender, notification_dao: NotificationWriter
-    ) -> WebOrgNotifier:
-        return WebOrgNotifier(push_sender, notification_dao)
+    def org_notifier(self, push_sender: WebPushSender, bus: Bus) -> WebOrgNotifier:
+        return WebOrgNotifier(push_sender, bus)
 
     @provide
     def team_notifier(
         self,
         push_sender: WebPushSender,
-        notification_dao: NotificationWriter,
+        bus: Bus,
         dao: HolderDao,
     ) -> WebTeamNotifier:
         return WebTeamNotifier(
-            notification_dao=notification_dao,
+            bus=bus,
             team_players_dao=dao.team_player,
             push_sender=push_sender,
         )

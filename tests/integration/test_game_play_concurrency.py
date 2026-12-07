@@ -12,7 +12,7 @@ import pytest
 from dishka import AsyncContainer
 
 from shvatka.core.games.interactors import CheckKeyInteractor
-from shvatka.core.models import dto
+from shvatka.core.models import dto, enums
 from shvatka.core.models.enums import GameStatus
 from shvatka.core.services.key import KeyProcessor
 from shvatka.core.views.game import GameLogEvent, GameLogType, InputContainer
@@ -132,7 +132,12 @@ async def test_same_last_key_twice_levels_up_once(
     level_times = await check_dao.level_time.get_team_level_times(gryffindor, game)
     assert [lt.level_number for lt in level_times] == [0, 1]
     last_keys = [k for k in await check_dao.key_time.get_typed_keys(game) if k.text == "SH321"]
-    assert sorted(k.is_duplicate for k in last_keys) == [False, True]
+    # the second one is checked against the level the first one led to, where it
+    # isn't a key at all
+    assert sorted((k.level_number, k.type_, k.is_duplicate) for k in last_keys) == [
+        (0, enums.KeyType.simple, False),
+        (1, enums.KeyType.wrong, False),
+    ]
 
 
 @pytest.mark.asyncio

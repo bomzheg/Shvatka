@@ -38,7 +38,7 @@ class GameFileDeleterImpl(ReleaseGuidsMixin, GameFileDeleter):
         return await self.dao.game_file.get_file_ids(game_id)
 
     async def get_game_conditions_guids(self, game_id: int) -> set[str]:
-        return set((await self.dao.game.get_game_conditions(game_id)).get_guids())
+        return set((await self.dao.game.get_game_wide(game_id)).conditions.get_guids())
 
     async def get_level_ids_using_file(self, game_id: int, file_id: int) -> set[int]:
         return await self.dao.level_file.get_level_ids_by_file(game_id, file_id)

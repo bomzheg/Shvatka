@@ -98,11 +98,11 @@ class GameUpserterImpl(FileLinkMixin, GameUpserter):
     async def get_game_by_name(self, name: str, author: dto.Player) -> dto.Game:
         return await self.dao.game.get_game_by_name(name=name, author=author)
 
-    async def get_game_conditions(self, game_id: int) -> scn.GameConditions:
-        return await self.dao.game.get_game_conditions(game_id)
+    async def get_game_wide(self, game_id: int) -> scn.GameWideScenario:
+        return await self.dao.game.get_game_wide(game_id)
 
-    async def set_game_conditions(self, game_id: int, conditions: scn.GameConditions) -> None:
-        await self.dao.game.set_game_conditions(game_id, conditions)
+    async def set_game_wide(self, game_id: int, game_wide: scn.GameWideScenario) -> None:
+        await self.dao.game.set_game_wide(game_id, game_wide)
 
     async def commit(self) -> None:
         await self.dao.commit()
@@ -418,8 +418,8 @@ class GamePackagerImpl(GamePackager):
     async def get_full(self, id_: int) -> dto.FullGame:
         return await self.dao.game.get_full(id_)
 
-    async def get_game_conditions(self, game_id: int) -> scn.GameConditions:
-        return await self.dao.game.get_game_conditions(game_id)
+    async def get_game_wide(self, game_id: int) -> scn.GameWideScenario:
+        return await self.dao.game.get_game_wide(game_id)
 
     async def get_by_guid(self, guid: str) -> hints.VerifiableFileMeta:
         return await self.dao.file_info.get_by_guid(guid)

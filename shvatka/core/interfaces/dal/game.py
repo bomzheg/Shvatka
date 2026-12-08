@@ -30,17 +30,17 @@ class GameStatusCompleter(Protocol):
         raise NotImplementedError
 
 
-class GameConditionsGetter(Protocol):
-    async def get_game_conditions(self, game_id: int) -> scn.GameConditions:
+class GameWideGetter(Protocol):
+    async def get_game_wide(self, game_id: int) -> scn.GameWideScenario:
         raise NotImplementedError
 
 
-class GameConditionsWriter(GameConditionsGetter, LevelFilesSyncDao, Protocol):
-    async def set_game_conditions(self, game_id: int, conditions: scn.GameConditions) -> None:
+class GameWideWriter(GameWideGetter, LevelFilesSyncDao, Protocol):
+    async def set_game_wide(self, game_id: int, game_wide: scn.GameWideScenario) -> None:
         raise NotImplementedError
 
 
-class GameUpserter(GameLevelsWriter, GameNameChecker, GameConditionsWriter, Protocol):
+class GameUpserter(GameLevelsWriter, GameNameChecker, GameWideWriter, Protocol):
     async def upsert_game(self, author: dto.Player, scenario: scn.GameScenario) -> dto.Game:
         raise NotImplementedError
 

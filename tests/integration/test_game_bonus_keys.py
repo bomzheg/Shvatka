@@ -60,7 +60,7 @@ async def bonus_minutes(dao: HolderDao, team: dto.Team, game: dto.Game) -> list[
 
 def with_game_conditions(raw: scn.RawGameScenario, conditions: list[dict]) -> scn.RawGameScenario:
     document = copy.deepcopy(raw.scn)
-    document[scn.GAME_CONDITIONS_KEY] = conditions
+    document[scn.GAME_WIDE_KEY] = {"conditions": conditions}
     return scn.RawGameScenario(scn=document, files=raw.files)
 
 
@@ -159,8 +159,8 @@ async def test_game_conditions_are_saved_and_exported(
     retort: Retort,
     file_gateway: FileGateway,
 ):
-    stored = await check_dao.game.get_game_conditions(game_with_game_keys.id)
-    assert stored.get_keys() == {GAME_KEY}
+    stored = await check_dao.game.get_game_wide(game_with_game_keys.id)
+    assert stored.conditions.get_keys() == {GAME_KEY}
 
     package = await get_game_package(
         game_with_game_keys.id,
@@ -171,7 +171,7 @@ async def test_game_conditions_are_saved_and_exported(
     )
 
     exported = retort.load(package.scn, scn.FullGameScenario)
-    assert exported.game_conditions == stored
+    assert exported.game_wide == stored
 
 
 @pytest.mark.asyncio

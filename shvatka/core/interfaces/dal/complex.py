@@ -4,12 +4,12 @@ from shvatka.core.interfaces.dal.base import Committer
 from shvatka.core.interfaces.dal.file_info import FileInfoGetter, GameFilesMetaGetter
 from shvatka.core.interfaces.dal.game import (
     GameByIdGetter,
-    GameConditionsGetter,
     GameNumberUpdater,
     GameReleaseGetter,
     GameRenamer,
     GameStatusCompleter,
     GameUpserter,
+    GameWideGetter,
     MaxGameNumberGetter,
     WaiverStarter,
 )
@@ -63,7 +63,7 @@ class GamePackager(
     GameWaiversGetter,
     FileInfoGetter,
     GameFilesMetaGetter,
-    GameConditionsGetter,
+    GameWideGetter,
     Protocol,
 ):
     async def get_full(self, id_: int) -> dto.FullGame:

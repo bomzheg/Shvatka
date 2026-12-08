@@ -337,29 +337,25 @@ class GameDao(BaseDAO[models.Game]):
                 guids[row.id] = release_guids
         return guids
 
-    async def get_game_conditions(self, game_id: int) -> scn.GameConditions:
+    async def get_game_wide(self, game_id: int) -> scn.GameWideScenario:
         # only the column, for the same reason as in `get_release`
         result = await self.session.execute(
-            select(models.Game.game_conditions).where(models.Game.id == game_id)
+            select(models.Game.game_wide).where(models.Game.id == game_id)
         )
         return result.scalar_one()
 
-    async def set_game_conditions(self, game_id: int, conditions: scn.GameConditions) -> None:
+    async def set_game_wide(self, game_id: int, game_wide: scn.GameWideScenario) -> None:
         await self.session.execute(
-            update(models.Game)
-            .where(models.Game.id == game_id)
-            .values(game_conditions=conditions or None)
+            update(models.Game).where(models.Game.id == game_id).values(game_wide=game_wide)
         )
 
     async def get_game_conditions_guids(self) -> dict[int, set[str]]:
         result = await self.session.execute(
-            select(models.Game.id, models.Game.game_conditions).where(
-                models.Game.game_conditions.isnot(None)
-            )
+            select(models.Game.id, models.Game.game_wide).where(models.Game.game_wide.isnot(None))
         )
         guids = {}
         for row in result:
-            if conditions_guids := set(row.game_conditions.get_guids()):
+            if conditions_guids := set(row.game_wide.conditions.get_guids()):
                 guids[row.id] = conditions_guids
         return guids
 

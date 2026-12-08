@@ -9,11 +9,11 @@ from shvatka.core.models.dto import action, hints
 from shvatka.core.models.dto.export_stat import GameStat
 from shvatka.core.utils import exceptions
 
-from .game_conditions import GameConditions
+from .game_conditions import GameConditions, GameWideScenario
 from .level import LevelScenario, check_all_files_in_hints_saved
 from .level import check_all_files_saved as check_all_in_level_saved
 
-GAME_CONDITIONS_KEY = "game_conditions"
+GAME_WIDE_KEY = "game_wide"
 
 
 @dataclass
@@ -21,7 +21,7 @@ class GameScenario:
     name: str
     levels: list[LevelScenario]
     __model_version__: Literal[1]
-    game_conditions: GameConditions = field(default_factory=GameConditions, kw_only=True)
+    game_wide: GameWideScenario = field(default_factory=GameWideScenario, kw_only=True)
 
     def __post_init__(self) -> None:
         levels_ids = {level.id for level in self.levels}
@@ -42,7 +42,7 @@ class GameScenario:
                         f"but there is not any level with such id. "
                         f"Existed levels is {levels_ids}"
                     )
-        check_no_keys_overlap(self.levels, self.game_conditions)
+        check_no_keys_overlap(self.levels, self.game_wide.conditions)
 
 
 @dataclass
@@ -91,7 +91,7 @@ class RawGameScenario:
 def check_all_files_saved(game: GameScenario, guids: set[str]):
     for level in game.levels:
         check_all_in_level_saved(level, guids)
-    check_all_files_in_hints_saved(game.game_conditions.get_hints(), guids)
+    check_all_files_in_hints_saved(game.game_wide.conditions.get_hints(), guids)
 
 
 def get_level_keys(level: LevelScenario) -> set[action.SHKey]:

@@ -25,7 +25,9 @@ GAME_CONDITIONS: list[dict] = [
 
 def scenario_with_game_keys(conditions: list[dict] | None = None) -> dict:
     document = copy.deepcopy(SNAKE_SCENARIO)
-    document[scn.GAME_CONDITIONS_KEY] = GAME_CONDITIONS if conditions is None else conditions
+    document[scn.GAME_WIDE_KEY] = {
+        "conditions": GAME_CONDITIONS if conditions is None else conditions
+    }
     return document
 
 
@@ -54,8 +56,8 @@ async def test_scenario_saves_game_keys(
     )
 
     assert resp.status_code == 200, resp.text
-    stored = await check_dao.game.get_game_conditions(game.id)
-    assert stored.get_keys() == {"SHGAME"}
+    stored = await check_dao.game.get_game_wide(game.id)
+    assert stored.conditions.get_keys() == {"SHGAME"}
 
 
 @pytest.mark.asyncio
@@ -75,8 +77,8 @@ async def test_scenario_without_game_keys_keeps_them(
     resp = await put_scenario(client, cookies, game.id, SNAKE_SCENARIO)
 
     assert resp.status_code == 200, resp.text
-    stored = await check_dao.game.get_game_conditions(game.id)
-    assert stored.get_keys() == {"SHGAME"}
+    stored = await check_dao.game.get_game_wide(game.id)
+    assert stored.conditions.get_keys() == {"SHGAME"}
 
 
 @pytest.mark.asyncio
@@ -95,7 +97,7 @@ async def test_empty_game_keys_remove_them(
     resp = await put_scenario(client, cookies, game.id, scenario_with_game_keys([]))
 
     assert resp.status_code == 200, resp.text
-    assert len(await check_dao.game.get_game_conditions(game.id)) == 0
+    assert (await check_dao.game.get_game_wide(game.id)).is_empty()
 
 
 @pytest.mark.asyncio
@@ -154,7 +156,7 @@ async def test_zip_carries_game_keys(
 
     assert exported.status_code == 200, exported.text
     document = yaml.safe_load(ZipFile(BytesIO(exported.content)).read("scn.yaml"))
-    assert [c["keys"] for c in document[scn.GAME_CONDITIONS_KEY]] == [["SHGAME"]]
+    assert [c["keys"] for c in document[scn.GAME_WIDE_KEY]["conditions"]] == [["SHGAME"]]
 
     imported = await client.post(
         "/games/my/zip?overwrite=true",
@@ -163,5 +165,5 @@ async def test_zip_carries_game_keys(
     )
 
     assert imported.status_code == 200, imported.text
-    stored = await check_dao.game.get_game_conditions(game.id)
-    assert stored.get_keys() == {"SHGAME"}
+    stored = await check_dao.game.get_game_wide(game.id)
+    assert stored.conditions.get_keys() == {"SHGAME"}

@@ -1,6 +1,6 @@
 from .changes import CHANGES_KEY, LevelRename, ScenarioChanges, match_saved_levels
 from .game import (
-    GAME_CONDITIONS_KEY,
+    GAME_WIDE_KEY,
     FullGameScenario,
     GameScenario,
     ParsedCompletedGameScenario,
@@ -10,7 +10,7 @@ from .game import (
     check_all_files_saved,
     check_no_keys_overlap,
 )
-from .game_conditions import GameConditions
+from .game_conditions import GameConditions, GameWideScenario
 from .level import (
     Conditions,
     HintsList,

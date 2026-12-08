@@ -32,7 +32,7 @@ def game_scn(*game_conditions: action.KeyEffectsCondition) -> scn.GameScenario:
         name="game",
         levels=[level("first", "SH1", bonus_keys=("SHB1",)), level("second", "SH2")],
         __model_version__=1,
-        game_conditions=scn.GameConditions(game_conditions),
+        game_wide=scn.GameWideScenario(conditions=scn.GameConditions(game_conditions)),
     )
 
 
@@ -42,7 +42,7 @@ def state(typed: set[str]) -> action.InMemoryKeyStateHolder:
 
 def test_game_without_game_conditions():
     game = scn.GameScenario(name="game", levels=[level("first", "SH1")], __model_version__=1)
-    assert len(game.game_conditions) == 0
+    assert game.game_wide.is_empty()
 
 
 def test_bonus_minutes_and_hints_are_allowed():
@@ -50,7 +50,7 @@ def test_bonus_minutes_and_hints_are_allowed():
         game_key("SHG1", bonus_minutes=5),
         game_key("SHG2", hints_=[hints.TextHint(text="bonus")]),
     )
-    assert game.game_conditions.get_keys() == {"SHG1", "SHG2"}
+    assert game.game_wide.conditions.get_keys() == {"SHG1", "SHG2"}
 
 
 @pytest.mark.parametrize(
@@ -89,7 +89,7 @@ def test_files_of_game_conditions_must_be_saved():
     with pytest.raises(exceptions.FileNotFound):
         scn.check_all_files_saved(game, set())
     scn.check_all_files_saved(game, {"guid"})
-    assert game.game_conditions.get_guids() == ["guid"]
+    assert game.game_wide.conditions.get_guids() == ["guid"]
 
 
 def test_correct_game_key():
@@ -140,12 +140,19 @@ def test_serialization_round_trip(retort: Retort):
     dumped = retort.dump(game, scn.GameScenario)
     loaded = retort.load(dumped, scn.GameScenario)
 
-    assert dumped["game_conditions"][0]["keys"] == ["SHG2", "SHG1"]
-    assert loaded.game_conditions == game.game_conditions
+    assert dumped["game_wide"]["conditions"][0]["keys"] == ["SHG2", "SHG1"]
+    assert loaded.game_wide == game.game_wide
 
 
-def test_scenario_without_game_conditions_loads(retort: Retort):
+def test_scenario_without_game_wide_part_loads(retort: Retort):
     dumped = retort.dump(game_scn(), scn.GameScenario)
-    del dumped["game_conditions"]
+    del dumped["game_wide"]
 
-    assert len(retort.load(dumped, scn.GameScenario).game_conditions) == 0
+    assert retort.load(dumped, scn.GameScenario).game_wide.is_empty()
+
+
+def test_game_wide_part_without_conditions_loads(retort: Retort):
+    dumped = retort.dump(game_scn(), scn.GameScenario)
+    dumped["game_wide"] = {}
+
+    assert retort.load(dumped, scn.GameScenario).game_wide.is_empty()

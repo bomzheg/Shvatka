@@ -1,6 +1,7 @@
 import dataclasses
 import logging
 from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass, field
 from typing import overload
 from uuid import UUID
 
@@ -98,3 +99,12 @@ class GameConditions(Sequence[action.KeyEffectsCondition]):
         if isinstance(other, list):
             return self.conditions == other
         return NotImplemented
+
+
+@dataclass
+class GameWideScenario:
+    # an object, not the bare list: the next game-wide property is one more key
+    conditions: GameConditions = field(default_factory=GameConditions)
+
+    def is_empty(self) -> bool:
+        return not self.conditions

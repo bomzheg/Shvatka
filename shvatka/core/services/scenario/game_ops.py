@@ -1,7 +1,7 @@
 from adaptix import Retort
 from adaptix.load_error import LoadExceptionGroup
 
-from shvatka.core.interfaces.dal.game import GameConditionsWriter
+from shvatka.core.interfaces.dal.game import GameWideWriter
 from shvatka.core.models import dto
 from shvatka.core.models.dto import scn
 from shvatka.core.utils import exceptions
@@ -42,17 +42,17 @@ def split_changes(raw_scn: dict, retort: Retort) -> tuple[dict, scn.ScenarioChan
     return document, retort.load(raw_changes, scn.ScenarioChanges)
 
 
-async def save_game_conditions(
+async def save_game_wide(
     game: dto.Game,
     document: dict,
     game_scn: scn.GameScenario,
-    dao: GameConditionsWriter,
+    dao: GameWideWriter,
 ) -> None:
-    if scn.GAME_CONDITIONS_KEY not in document:
-        # the web editor has no game-wide keys yet (SHEP-0020 phase 4): a document
-        # without the key keeps the ones the game has, the levels still mustn't repeat them
-        scn.check_no_keys_overlap(game_scn.levels, await dao.get_game_conditions(game.id))
+    if scn.GAME_WIDE_KEY not in document:
+        # the web editor has no game-wide part yet (SHEP-0020 phase 4): a document
+        # without it keeps the game's, and its levels still mustn't repeat those keys
+        scn.check_no_keys_overlap(game_scn.levels, (await dao.get_game_wide(game.id)).conditions)
         return
-    await dao.set_game_conditions(game.id, game_scn.game_conditions)
-    if guids := game_scn.game_conditions.get_guids():
+    await dao.set_game_wide(game.id, game_scn.game_wide)
+    if guids := game_scn.game_wide.conditions.get_guids():
         await dao.add_game_files(game.id, await dao.get_ids_by_guids(guids))

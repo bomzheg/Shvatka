@@ -94,7 +94,7 @@ class GamePlayerDaoImpl(GamePlayerDao):
         return await self.dao.key_time.get_correct_typed_keys(level_time, game, team)
 
     async def get_game_conditions(self, game: dto.Game) -> scn.GameConditions:
-        return await self.dao.game.get_game_conditions(game.id)
+        return (await self.dao.game.get_game_wide(game.id)).conditions
 
     async def get_typed_game_bonus_keys(self, game: dto.Game, team: dto.Team) -> set[str]:
         return await self.dao.key_time.get_typed_game_bonus_keys(game, team)

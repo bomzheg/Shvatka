@@ -92,27 +92,27 @@ class ReleaseBannerField(TypeDecorator):
             raise
 
 
-class GameConditionsField(TypeDecorator):
+class GameWideField(TypeDecorator):
     impl = JSONB
     cache_ok = True
     retort = _RELEASE_RETORT
 
-    def process_bind_param(self, value: scn.GameConditions | None, dialect: Dialect):
-        if not value:
+    def process_bind_param(self, value: scn.GameWideScenario | None, dialect: Dialect):
+        if value is None or value.is_empty():
             return None
         try:
-            return self.retort.dump(value, scn.GameConditions)
+            return self.retort.dump(value, scn.GameWideScenario)
         except Exception as e:
-            logger.exception("can't dump game conditions", exc_info=e)
+            logger.exception("can't dump game-wide scenario", exc_info=e)
             raise
 
-    def process_result_value(self, value: Any, dialect: Dialect) -> scn.GameConditions:
+    def process_result_value(self, value: Any, dialect: Dialect) -> scn.GameWideScenario:
         if value is None:
-            return scn.GameConditions()
+            return scn.GameWideScenario()
         try:
-            return self.retort.load(value, scn.GameConditions)
+            return self.retort.load(value, scn.GameWideScenario)
         except Exception as e:
-            logger.exception("can't load game conditions from %s", value, exc_info=e)
+            logger.exception("can't load game-wide scenario from %s", value, exc_info=e)
             raise
 
 
@@ -171,8 +171,8 @@ class Game(Base):
     )
     release_post: Mapped[list[dict[str, int]] | None] = mapped_column(JSONB, nullable=True)
     """Messages the bot posted the release as. Never part of `to_dto` — see `GameDao`."""
-    game_conditions: Mapped[scn.GameConditions] = mapped_column(GameConditionsField, nullable=True)
-    """Game-wide bonus keys (SHEP-0020). Read through `GameDao.get_game_conditions`."""
+    game_wide: Mapped[scn.GameWideScenario] = mapped_column(GameWideField, nullable=True)
+    """Game-wide part of the scenario (SHEP-0020). Read through `GameDao.get_game_wide`."""
     scenario_version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default="1"
     )

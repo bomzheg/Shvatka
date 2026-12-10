@@ -240,11 +240,21 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
 == Deviations from the plan
 
 * Phase 1: the conditions are a `GameConditions` sequence (like a level's
-  `Conditions`), not a bare list, so the checks and the key lookup live in one
+  `Conditions`), not a bare list, so its validation and its check live in one
   place. Its errors are `GameConditionsError`, shown to the author in Russian.
 * Phase 1, in review: the keys moved from a top-level `game_conditions` list
   into the `game_wide` object (`GameWideScenario`), so that later game-wide
   properties extend the object instead of the scenario and the table.
+* Phase 1, in review: a game key is a `GameKeyEffectsCondition`, a subclass of
+  the level's `KeyEffectsCondition` with the same document shape, which saves
+  the key it accepts as `game_bonus`. `GameConditions.check` runs all its
+  conditions and picks by the returned decisions, like `LevelScenario.check`;
+  `KeyProcessor` keeps the level's wrong key unless the game-wide decision is a
+  correct one. Nothing outside a condition looks at its keys or builds a
+  decision.
+* Phase 1, in review: an effects id of a game key can't repeat an effects id
+  of any level, and every broken rule of an uploaded scenario is reported at
+  once (`ScenarioErrors`).
 * Phase 1: a scenario document *without* the `game_wide` key keeps the game's
   stored one instead of clearing it; a `game_wide` without conditions clears
   them. The

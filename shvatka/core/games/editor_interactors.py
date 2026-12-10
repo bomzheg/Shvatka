@@ -314,7 +314,7 @@ class DeleteGameFileInteractor:
                 player=author,
                 notify_user="Файл используется в релизе игры",
             )
-        if guid in await self.dao.get_game_conditions_guids(game.id):
+        if guid in await self.dao.get_game_wide_guids(game.id):
             raise exceptions.FileIsUsed(
                 text=f"file {guid} is used by a game-wide key of game {game.id}",
                 game=game,

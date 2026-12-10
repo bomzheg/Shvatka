@@ -34,7 +34,7 @@ class FakeGarbageDao:
     guids_by_id: dict[int, str] = field(default_factory=dict)
     unlinked: list[hints.VerifiableFileMeta] = field(default_factory=list)
     release_guids: dict[int, set[str]] = field(default_factory=dict)
-    game_conditions_guids: dict[int, set[str]] = field(default_factory=dict)
+    game_wide_guids: dict[int, set[str]] = field(default_factory=dict)
     paths_by_guid: dict[str, str] = field(default_factory=dict)
     deleted_links: list[int] = field(default_factory=list)
     deleted_metas: list[str] = field(default_factory=list)
@@ -43,8 +43,8 @@ class FakeGarbageDao:
     async def get_release_guids(self) -> dict[int, set[str]]:
         return self.release_guids
 
-    async def get_game_conditions_guids(self) -> dict[int, set[str]]:
-        return self.game_conditions_guids
+    async def get_game_wide_guids(self) -> dict[int, set[str]]:
+        return self.game_wide_guids
 
     async def get_unused_game_file_links(self) -> list[GameFileLink]:
         return list(self.links)
@@ -163,7 +163,7 @@ async def test_keeps_files_game_wide_keys_refer_to():
         links=[GameFileLink(id=7, game_id=1, file_id=42)],
         guids_by_id={42: "bonus"},
         unlinked=[make_meta("bonus")],
-        game_conditions_guids={1: {"bonus"}},
+        game_wide_guids={1: {"bonus"}},
         paths_by_guid={"bonus": "/files/bonus"},
     )
     storage = FakeStorage(files={"/files/bonus": old()})

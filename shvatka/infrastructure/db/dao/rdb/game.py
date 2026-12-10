@@ -349,14 +349,14 @@ class GameDao(BaseDAO[models.Game]):
             update(models.Game).where(models.Game.id == game_id).values(game_wide=game_wide)
         )
 
-    async def get_game_conditions_guids(self) -> dict[int, set[str]]:
+    async def get_game_wide_guids(self) -> dict[int, set[str]]:
         result = await self.session.execute(
             select(models.Game.id, models.Game.game_wide).where(models.Game.game_wide.isnot(None))
         )
         guids = {}
         for row in result:
-            if conditions_guids := set(row.game_wide.conditions.get_guids()):
-                guids[row.id] = conditions_guids
+            if game_wide_guids := set(row.game_wide.get_guids()):
+                guids[row.id] = game_wide_guids
         return guids
 
     async def save_release(

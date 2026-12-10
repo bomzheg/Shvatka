@@ -37,8 +37,8 @@ class GameFileDeleterImpl(ReleaseGuidsMixin, GameFileDeleter):
     async def get_game_file_ids(self, game_id: int) -> set[int]:
         return await self.dao.game_file.get_file_ids(game_id)
 
-    async def get_game_conditions_guids(self, game_id: int) -> set[str]:
-        return set((await self.dao.game.get_game_wide(game_id)).conditions.get_guids())
+    async def get_game_wide_guids(self, game_id: int) -> set[str]:
+        return set((await self.dao.game.get_game_wide(game_id)).get_guids())
 
     async def get_level_ids_using_file(self, game_id: int, file_id: int) -> set[int]:
         return await self.dao.level_file.get_level_ids_by_file(game_id, file_id)
@@ -63,8 +63,8 @@ class GameFileDeleterImpl(ReleaseGuidsMixin, GameFileDeleter):
 
 @dataclass
 class FileGarbageCollectorImpl(ReleaseGuidsMixin, FileGarbageCollectorDao):
-    async def get_game_conditions_guids(self) -> dict[int, set[str]]:
-        return await self.dao.game.get_game_conditions_guids()
+    async def get_game_wide_guids(self) -> dict[int, set[str]]:
+        return await self.dao.game.get_game_wide_guids()
 
     async def get_unused_game_file_links(self) -> list[GameFileLink]:
         return await self.dao.game_file.get_unused_links()

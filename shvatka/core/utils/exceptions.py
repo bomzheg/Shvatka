@@ -1,4 +1,5 @@
 import typing
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
@@ -112,6 +113,19 @@ class ScenarioNotCorrect(SHError):
         if self.level_id:
             result += f"\nProblem level_id: {self.level_id}"
         return result
+
+
+class ScenarioErrors(ScenarioNotCorrect):
+    notify_user = "В сценарии несколько ошибок"
+
+    def __init__(self, errors: Sequence[SHError], *args: Any, **kwargs) -> None:
+        super().__init__(
+            *args,
+            text="; ".join(e.text for e in errors),
+            notify_user="\n".join(e.notify_user for e in errors if e.notify_user),
+            **kwargs,
+        )
+        self.errors = list(errors)
 
 
 class ChatNotFound(SHError):

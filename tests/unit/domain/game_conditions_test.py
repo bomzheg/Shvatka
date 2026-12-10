@@ -8,17 +8,26 @@ from shvatka.core.models.dto import action, hints, scn
 from shvatka.core.utils import exceptions
 
 
-def game_key(*keys: str, **effects) -> action.KeyEffectsCondition:
-    return action.KeyEffectsCondition(
+def game_key(*keys: str, **effects) -> action.GameKeyEffectsCondition:
+    return action.GameKeyEffectsCondition(
         keys=keys,
         effects=action.Effects(id=uuid.uuid4(), **effects),
     )
 
 
-def level(id_: str, *keys: str, bonus_keys: tuple[str, ...] = ()) -> scn.LevelScenario:
+def level_bonus_key(*keys: str, effects_id: uuid.UUID | None = None) -> action.KeyEffectsCondition:
+    return action.KeyEffectsCondition(
+        keys=keys,
+        effects=action.Effects(id=effects_id or uuid.uuid4(), bonus_minutes=1),
+    )
+
+
+def level(
+    id_: str, *keys: str, bonus_keys: tuple[str, ...] = (), effects_id: uuid.UUID | None = None
+) -> scn.LevelScenario:
     conditions: list[action.AnyCondition] = [action.KeyWinCondition(keys)]
     if bonus_keys:
-        conditions.append(game_key(*bonus_keys, bonus_minutes=1))
+        conditions.append(level_bonus_key(*bonus_keys, effects_id=effects_id))
     return scn.LevelScenario(
         id=id_,
         time_hints=scn.HintsList([hints.TimeHint(time=0, hint=[hints.TextHint(text="hint")])]),
@@ -27,7 +36,7 @@ def level(id_: str, *keys: str, bonus_keys: tuple[str, ...] = ()) -> scn.LevelSc
     )
 
 
-def game_scn(*game_conditions: action.KeyEffectsCondition) -> scn.GameScenario:
+def game_scn(*game_conditions: action.GameKeyEffectsCondition) -> scn.GameScenario:
     return scn.GameScenario(
         name="game",
         levels=[level("first", "SH1", bonus_keys=("SHB1",)), level("second", "SH2")],
@@ -73,7 +82,7 @@ def test_key_repeated_in_game_conditions_is_rejected():
 
 def test_effects_id_repeated_in_game_conditions_is_rejected():
     first = game_key("SHG1", bonus_minutes=1)
-    second = action.KeyEffectsCondition(keys=("SHG2",), effects=first.effects)
+    second = action.GameKeyEffectsCondition(keys=("SHG2",), effects=first.effects)
     with pytest.raises(exceptions.GameConditionsError):
         game_scn(first, second)
 
@@ -82,6 +91,19 @@ def test_effects_id_repeated_in_game_conditions_is_rejected():
 def test_key_of_a_level_is_rejected(key: str):
     with pytest.raises(exceptions.GameConditionsError):
         game_scn(game_key(key, bonus_minutes=1))
+
+
+def test_effects_id_of_a_level_is_rejected():
+    game_wide_key = game_key("SHG1", bonus_minutes=1)
+    with pytest.raises(exceptions.GameConditionsError):
+        scn.GameScenario(
+            name="game",
+            levels=[
+                level("first", "SH1", bonus_keys=("SHB1",), effects_id=game_wide_key.effects.id)
+            ],
+            __model_version__=1,
+            game_wide=scn.GameWideScenario(conditions=scn.GameConditions([game_wide_key])),
+        )
 
 
 def test_files_of_game_conditions_must_be_saved():
@@ -132,6 +154,23 @@ def test_unknown_key_is_wrong():
     decision = conditions.check(action.TypedKeyAction(key="SHWRONG"), state(set()))
 
     assert isinstance(decision, action.WrongKeyDecision)
+
+
+def test_the_condition_that_knows_the_key_decides():
+    conditions = scn.GameConditions(
+        [game_key("SHG1", bonus_minutes=5), game_key("SHG2", bonus_minutes=7)]
+    )
+
+    decision = conditions.check(action.TypedKeyAction(key="SHG2"), state(set()))
+
+    assert isinstance(decision, action.KeyEffectsDecision)
+    assert decision.effects.bonus_minutes == 7
+
+
+def test_no_game_conditions_decide_nothing():
+    decision = scn.GameConditions().check(action.TypedKeyAction(key="SHG1"), state(set()))
+
+    assert isinstance(decision, action.NotImplementedActionDecision)
 
 
 def test_serialization_round_trip(retort: Retort):

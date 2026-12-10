@@ -357,6 +357,19 @@ overrides) lives in `pyproject.toml`.
 - **Write comments and docstrings in English.** Older Russian ones are expected
   and need no translation. User-facing strings (bot replies, report headers)
   stay Russian.
+- **A condition decides, everyone else reads its decision.** Whether a key is
+  right, a duplicate, or what type it is saved as is `Condition.check`'s to say
+  (information expert). A scenario, `GameConditions` or `KeyProcessor` runs the
+  conditions and picks by the returned `Decision` — never peeks at a
+  condition's keys to skip it, never builds or `replace`s a decision. A key
+  that must be saved differently is a condition subclass
+  (`GameKeyEffectsCondition`); a new outcome is a new `Decision`. And ask the
+  object for what it knows (`level.get_all_keys()`, `game_wide.get_guids()`)
+  instead of reaching through it (Law of Demeter). SHEP-0020.
+- **Every broken rule of an uploaded scenario reaches the author.** adaptix
+  collects loader errors into a group: `parse_uploaded_game` raises the single
+  `SHError` as itself, several as `ScenarioErrors`, and only logs the rest
+  (never shown — they can carry anything).
 - **Keys of a condition are an ordered tuple, never a set.** A `set[str]` dumps
   in hash order, which python randomises per process, so the author's order
   came back shuffled on every restart. Build them with `unique_keys(...)`

@@ -129,7 +129,7 @@ class GameFileDeleter(GameByIdGetter, FileInfoGetter, FileIdsByGuidsGetter, Comm
     async def get_level_ids_using_file(self, game_id: int, file_id: int) -> set[int]:
         raise NotImplementedError
 
-    async def get_game_conditions_guids(self, game_id: int) -> set[str]:
+    async def get_game_wide_guids(self, game_id: int) -> set[str]:
         raise NotImplementedError
 
     async def delete_game_file_link(self, game_id: int, file_id: int) -> None:

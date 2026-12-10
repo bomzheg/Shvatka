@@ -48,7 +48,7 @@ class GamePlayerDao(
     ) -> set[str]:
         raise NotImplementedError
 
-    async def get_game_conditions(self, game: dto.Game) -> scn.GameConditions:
+    async def get_game_wide(self, game: dto.Game) -> scn.GameWideScenario:
         raise NotImplementedError
 
     async def get_typed_game_bonus_keys(self, game: dto.Game, team: dto.Team) -> set[str]:

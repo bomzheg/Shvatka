@@ -5,11 +5,11 @@ from datetime import datetime
 from typing import BinaryIO, Literal
 
 from shvatka.core.models import enums
-from shvatka.core.models.dto import action, hints
+from shvatka.core.models.dto import hints
 from shvatka.core.models.dto.export_stat import GameStat
 from shvatka.core.utils import exceptions
 
-from .game_conditions import GameConditions, GameWideScenario
+from .game_conditions import GameWideScenario
 from .level import LevelScenario, check_all_files_in_hints_saved
 from .level import check_all_files_saved as check_all_in_level_saved
 
@@ -42,7 +42,7 @@ class GameScenario:
                         f"but there is not any level with such id. "
                         f"Existed levels is {levels_ids}"
                     )
-        check_no_keys_overlap(self.levels, self.game_wide.conditions)
+        check_game_wide_not_in_levels(self.levels, self.game_wide)
 
 
 @dataclass
@@ -91,31 +91,29 @@ class RawGameScenario:
 def check_all_files_saved(game: GameScenario, guids: set[str]):
     for level in game.levels:
         check_all_in_level_saved(level, guids)
-    check_all_files_in_hints_saved(game.game_wide.conditions.get_hints(), guids)
+    check_all_files_in_hints_saved(game.game_wide.get_hints(), guids)
 
 
-def get_level_keys(level: LevelScenario) -> set[action.SHKey]:
-    return {
-        key
-        for condition in level.conditions
-        if isinstance(condition, action.KeyCondition)
-        for key in condition.get_keys()
-    }
-
-
-def check_no_keys_overlap(
-    levels: Sequence[LevelScenario], game_conditions: GameConditions
+def check_game_wide_not_in_levels(
+    levels: Sequence[LevelScenario], game_wide: GameWideScenario
 ) -> None:
     # a key the level knows is always the level's, so a game-wide copy of it would
     # silently never work: an author gets an error instead (SHEP-0020)
-    game_keys = game_conditions.get_keys()
-    if not game_keys:
+    game_keys = game_wide.get_keys()
+    game_effects_ids = {effects.id for effects in game_wide.get_effects()}
+    if not game_keys and not game_effects_ids:
         return
     for level in levels:
-        if overlap := game_keys.intersection(get_level_keys(level)):
+        if overlap := game_keys.intersection(level.get_all_keys()):
             raise exceptions.GameConditionsError(
                 text=f"level {level.id} has keys which are game-wide keys too",
                 notify_user=f"Уровень {level.id} содержит ключи, которые уже есть "
                 "среди бонусных ключей игры",
                 confidential=f"{overlap}",
+            )
+        if same_ids := game_effects_ids.intersection(e.id for e in level.get_effects()):
+            raise exceptions.GameConditionsError(
+                text=f"level {level.id} has effects with ids of game-wide effects: {same_ids}",
+                notify_user=f"Уровень {level.id} содержит эффекты с теми же id, "
+                "что у бонусных ключей игры",
             )

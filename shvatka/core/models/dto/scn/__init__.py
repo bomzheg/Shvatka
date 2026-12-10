@@ -8,7 +8,7 @@ from .game import (
     RawGameScenario,
     UploadedGameScenario,
     check_all_files_saved,
-    check_no_keys_overlap,
+    check_game_wide_not_in_levels,
 )
 from .game_conditions import GameConditions, GameWideScenario
 from .level import (

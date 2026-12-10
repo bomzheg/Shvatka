@@ -31,7 +31,7 @@ class CollectFileGarbageInteractor:
         release_guids = {
             game_id: set(guids) for game_id, guids in (await self.dao.get_release_guids()).items()
         }
-        for game_id, guids in (await self.dao.get_game_conditions_guids()).items():
+        for game_id, guids in (await self.dao.get_game_wide_guids()).items():
             release_guids.setdefault(game_id, set()).update(guids)
 
         garbage_links = await self._find_unused_links(release_guids)

@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 _TOKEN_LEN = 32  # обязательно кратно 4
 
 
-_RELEASE_RETORT = Retort(
+_GAME_RETORT = Retort(
     recipe=[
         *REQUIRED_GAME_RECIPES,
     ],
@@ -47,7 +47,7 @@ _RELEASE_RETORT = Retort(
 class ReleaseField(TypeDecorator):
     impl = JSONB
     cache_ok = True
-    retort = _RELEASE_RETORT
+    retort = _GAME_RETORT
 
     def process_bind_param(self, value: list[hints.AnyHint] | None, dialect: Dialect):
         if value is None:
@@ -71,7 +71,7 @@ class ReleaseField(TypeDecorator):
 class ReleaseBannerField(TypeDecorator):
     impl = JSONB
     cache_ok = True
-    retort = _RELEASE_RETORT
+    retort = _GAME_RETORT
 
     def process_bind_param(self, value: hints.PhotoHint | None, dialect: Dialect):
         if value is None:
@@ -95,7 +95,7 @@ class ReleaseBannerField(TypeDecorator):
 class GameWideField(TypeDecorator):
     impl = JSONB
     cache_ok = True
-    retort = _RELEASE_RETORT
+    retort = _GAME_RETORT
 
     def process_bind_param(self, value: scn.GameWideScenario | None, dialect: Dialect):
         if value is None or value.is_empty():

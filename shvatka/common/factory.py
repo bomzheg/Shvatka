@@ -62,13 +62,14 @@ REQUIRED_GAME_RECIPES = [
     # an ordered tuple in the domain, a json list on the wire — as when it was a set
     dumper(P[action.KeyWinCondition].keys, list),
     dumper(P[action.KeyEffectsCondition].keys, list),
+    dumper(P[action.GameKeyEffectsCondition].keys, list),
     loader(scn.Conditions, lambda x: scn.Conditions(x), Chain.LAST),
     ConcreteProxy(
         scn.Conditions, list[action.AnyCondition]
     ),  # internal class, can be broken in next adaptix version
     loader(scn.GameConditions, lambda x: scn.GameConditions(x), Chain.LAST),
     ConcreteProxy(
-        scn.GameConditions, list[action.KeyEffectsCondition]
+        scn.GameConditions, list[action.GameKeyEffectsCondition]
     ),  # internal class, can be broken in next adaptix version
 ]
 

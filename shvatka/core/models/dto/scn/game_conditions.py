@@ -1,28 +1,26 @@
-import dataclasses
 import logging
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import overload
 from uuid import UUID
 
-from shvatka.core.models import enums
 from shvatka.core.models.dto import action, hints
 from shvatka.core.utils import exceptions
 
 logger = logging.getLogger(__name__)
 
 
-class GameConditions(Sequence[action.KeyEffectsCondition]):
-    def __init__(self, conditions: Iterable[action.KeyEffectsCondition] = ()) -> None:
-        self.conditions: list[action.KeyEffectsCondition] = list(conditions)
+class GameConditions(Sequence[action.GameKeyEffectsCondition]):
+    def __init__(self, conditions: Iterable[action.GameKeyEffectsCondition] = ()) -> None:
+        self.conditions: list[action.GameKeyEffectsCondition] = list(conditions)
         self.validate(self.conditions)
 
     @staticmethod
-    def validate(conditions: Sequence[action.KeyEffectsCondition]) -> None:
+    def validate(conditions: Sequence[action.GameKeyEffectsCondition]) -> None:
         keys: set[action.SHKey] = set()
         effects_ids: set[UUID] = set()
         for condition in conditions:
-            if not isinstance(condition, action.KeyEffectsCondition):
+            if not isinstance(condition, action.GameKeyEffectsCondition):
                 raise exceptions.GameConditionsError(
                     text=f"game conditions can be only effects keys, got {type(condition)}"
                 )
@@ -45,21 +43,18 @@ class GameConditions(Sequence[action.KeyEffectsCondition]):
                 )
             effects_ids.add(condition.effects.id)
 
-    def check(
-        self, action_: action.TypedKeyAction, state: action.StateHolder
-    ) -> action.KeyDecision:
-        # keys are unique among game conditions, so at most one of them knows the key
-        for condition in self.conditions:
-            if action_.key not in condition.get_keys():
-                continue
-            decision = condition.check(action_, state)
-            if not isinstance(decision, action.TypedKeyDecision):
-                logger.warning("game condition decided %s on its own key", type(decision))
-                break
-            return dataclasses.replace(decision, key_type=enums.KeyType.game_bonus)
-        return action.WrongKeyDecision(
-            duplicate=state.get(action.TypedKeysState).is_duplicate(action_), key=action_.key
+    def check(self, action_: action.Action, state: action.StateHolder) -> action.Decision:
+        decisions = action.Decisions([c.check(action_, state) for c in self.conditions])
+        key_decisions = decisions.get_implemented().get_all(
+            action.TypedKeyDecision, action.WrongKeyDecision
         )
+        if not key_decisions:
+            return action.NotImplementedActionDecision()
+        if significant := key_decisions.get_significant():
+            return significant.get_exactly_one("game-wide")
+        if duplicate_correct := key_decisions.get_all(action.TypedKeyDecision):
+            return duplicate_correct.get_exactly_one("game-wide")
+        return key_decisions[0]
 
     def get_keys(self) -> set[action.SHKey]:
         return {key for condition in self.conditions for key in condition.get_keys()}
@@ -74,17 +69,17 @@ class GameConditions(Sequence[action.KeyEffectsCondition]):
         return [guid for effects in self.get_effects() for guid in effects.get_guids()]
 
     @overload
-    def __getitem__(self, index: int) -> action.KeyEffectsCondition:
+    def __getitem__(self, index: int) -> action.GameKeyEffectsCondition:
         return self.conditions[index]
 
     @overload
-    def __getitem__(self, index: slice) -> Sequence[action.KeyEffectsCondition]:
+    def __getitem__(self, index: slice) -> Sequence[action.GameKeyEffectsCondition]:
         return self.conditions[index]
 
     def __getitem__(self, index):
         return self.conditions[index]
 
-    def __iter__(self) -> Iterator[action.KeyEffectsCondition]:
+    def __iter__(self) -> Iterator[action.GameKeyEffectsCondition]:
         return iter(self.conditions)
 
     def __len__(self) -> int:
@@ -108,3 +103,18 @@ class GameWideScenario:
 
     def is_empty(self) -> bool:
         return not self.conditions
+
+    def check(self, action_: action.Action, state: action.StateHolder) -> action.Decision:
+        return self.conditions.check(action_, state)
+
+    def get_keys(self) -> set[action.SHKey]:
+        return self.conditions.get_keys()
+
+    def get_effects(self) -> list[action.Effects]:
+        return self.conditions.get_effects()
+
+    def get_hints(self) -> list[hints.AnyHint]:
+        return self.conditions.get_hints()
+
+    def get_guids(self) -> list[str]:
+        return self.conditions.get_guids()

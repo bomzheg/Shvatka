@@ -205,3 +205,12 @@ class KeyEffectsCondition(KeyCondition, EffectsCondition):
 
     def _get_key_type(self, action: TypedKeyAction) -> enums.KeyType:
         return enums.KeyType.effects if self._is_correct(action) else enums.KeyType.wrong
+
+
+@dataclass(kw_only=True)
+class GameKeyEffectsCondition(KeyEffectsCondition):
+    # a bonus key of the whole game (SHEP-0020): the same document shape as a level's
+    # effects key, only the key it accepts is saved as a game bonus
+
+    def _get_key_type(self, action: TypedKeyAction) -> enums.KeyType:
+        return enums.KeyType.game_bonus if self._is_correct(action) else enums.KeyType.wrong

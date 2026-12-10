@@ -25,7 +25,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from shvatka.common.factory import REQUIRED_GAME_RECIPES
 from shvatka.core.models import dto
-from shvatka.core.models.dto import hints
+from shvatka.core.models.dto import hints, scn
 from shvatka.core.models.enums.game_status import GameStatus
 from shvatka.infrastructure.db.models import Base
 
@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 _TOKEN_LEN = 32  # обязательно кратно 4
 
 
-_RELEASE_RETORT = Retort(
+_GAME_RETORT = Retort(
     recipe=[
         *REQUIRED_GAME_RECIPES,
     ],
@@ -47,7 +47,7 @@ _RELEASE_RETORT = Retort(
 class ReleaseField(TypeDecorator):
     impl = JSONB
     cache_ok = True
-    retort = _RELEASE_RETORT
+    retort = _GAME_RETORT
 
     def process_bind_param(self, value: list[hints.AnyHint] | None, dialect: Dialect):
         if value is None:
@@ -71,7 +71,7 @@ class ReleaseField(TypeDecorator):
 class ReleaseBannerField(TypeDecorator):
     impl = JSONB
     cache_ok = True
-    retort = _RELEASE_RETORT
+    retort = _GAME_RETORT
 
     def process_bind_param(self, value: hints.PhotoHint | None, dialect: Dialect):
         if value is None:
@@ -89,6 +89,30 @@ class ReleaseBannerField(TypeDecorator):
             return self.retort.load(value, hints.PhotoHint)
         except Exception as e:
             logger.exception("can't load game release banner from %s", value, exc_info=e)
+            raise
+
+
+class GameWideField(TypeDecorator):
+    impl = JSONB
+    cache_ok = True
+    retort = _GAME_RETORT
+
+    def process_bind_param(self, value: scn.GameWideScenario | None, dialect: Dialect):
+        if value is None or value.is_empty():
+            return None
+        try:
+            return self.retort.dump(value, scn.GameWideScenario)
+        except Exception as e:
+            logger.exception("can't dump game-wide scenario", exc_info=e)
+            raise
+
+    def process_result_value(self, value: Any, dialect: Dialect) -> scn.GameWideScenario:
+        if value is None:
+            return scn.GameWideScenario()
+        try:
+            return self.retort.load(value, scn.GameWideScenario)
+        except Exception as e:
+            logger.exception("can't load game-wide scenario from %s", value, exc_info=e)
             raise
 
 
@@ -147,6 +171,8 @@ class Game(Base):
     )
     release_post: Mapped[list[dict[str, int]] | None] = mapped_column(JSONB, nullable=True)
     """Messages the bot posted the release as. Never part of `to_dto` — see `GameDao`."""
+    game_wide: Mapped[scn.GameWideScenario] = mapped_column(GameWideField, nullable=True)
+    """Game-wide part of the scenario (SHEP-0020). Read through `GameDao.get_game_wide`."""
     scenario_version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default="1"
     )

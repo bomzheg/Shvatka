@@ -30,7 +30,17 @@ class GameStatusCompleter(Protocol):
         raise NotImplementedError
 
 
-class GameUpserter(GameLevelsWriter, GameNameChecker, Protocol):
+class GameWideGetter(Protocol):
+    async def get_game_wide(self, game_id: int) -> scn.GameWideScenario:
+        raise NotImplementedError
+
+
+class GameWideWriter(GameWideGetter, LevelFilesSyncDao, Protocol):
+    async def set_game_wide(self, game_id: int, game_wide: scn.GameWideScenario) -> None:
+        raise NotImplementedError
+
+
+class GameUpserter(GameLevelsWriter, GameNameChecker, GameWideWriter, Protocol):
     async def upsert_game(self, author: dto.Player, scenario: scn.GameScenario) -> dto.Game:
         raise NotImplementedError
 
@@ -117,6 +127,9 @@ class GameFileDeleter(GameByIdGetter, FileInfoGetter, FileIdsByGuidsGetter, Comm
         raise NotImplementedError
 
     async def get_level_ids_using_file(self, game_id: int, file_id: int) -> set[int]:
+        raise NotImplementedError
+
+    async def get_game_wide_guids(self, game_id: int) -> set[str]:
         raise NotImplementedError
 
     async def delete_game_file_link(self, game_id: int, file_id: int) -> None:

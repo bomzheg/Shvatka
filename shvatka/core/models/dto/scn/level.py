@@ -241,6 +241,11 @@ class Conditions(Sequence[action.AnyCondition]):
                 result = result.union(condition.keys)
         return result
 
+    def get_all_keys(self) -> set[action.SHKey]:
+        return {
+            key for c in self.conditions if isinstance(c, KeyCondition) for key in c.get_keys()
+        }
+
     def get_default_key_conditions(self) -> Sequence[action.KeyWinCondition]:
         return Conditions.get_conditions_type(self.conditions, action.KeyWinCondition)
 
@@ -380,6 +385,9 @@ class LevelScenario:
 
     def get_keys(self) -> set[SHKey]:
         return self.conditions.get_keys()
+
+    def get_all_keys(self) -> set[SHKey]:
+        return self.conditions.get_all_keys()
 
     def get_effects(self) -> Sequence[action.Effects]:
         return self.conditions.get_effects()

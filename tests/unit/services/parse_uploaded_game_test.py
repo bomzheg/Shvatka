@@ -1,0 +1,71 @@
+import copy
+from pathlib import Path
+
+import pytest
+import yaml
+from adaptix import Retort
+
+from shvatka.core.models.dto import scn
+from shvatka.core.services.scenario.game_ops import parse_uploaded_game
+from shvatka.core.utils import exceptions
+
+
+@pytest.fixture
+def document(fixtures_resource_path: Path) -> dict:
+    with (fixtures_resource_path / "simple_scn.yml").open(encoding="utf8") as f:
+        return yaml.safe_load(f)
+
+
+def test_error_of_game_keys_reaches_the_author(document: dict, retort: Retort):
+    document = copy.deepcopy(document)
+    document[scn.GAME_WIDE_KEY] = {
+        "conditions": [
+            {
+                "type": "EFFECTS_KEY",
+                "keys": ["SHGAME"],
+                "effects": {"id": "019d16d6-95f5-7c85-bae6-7a1a84932ac9", "level_up": True},
+            }
+        ]
+    }
+
+    with pytest.raises(exceptions.GameConditionsError):
+        parse_uploaded_game(scn.RawGameScenario(scn=document, files={}), retort)
+
+
+def test_every_broken_rule_reaches_the_author(document: dict, retort: Retort):
+    document = copy.deepcopy(document)
+    document[scn.GAME_WIDE_KEY] = {
+        "conditions": [
+            {
+                "type": "EFFECTS_KEY",
+                "keys": ["SHGAME"],
+                "effects": {"id": "019d16d6-95f5-7c85-bae6-7a1a84932ac9", "level_up": True},
+            }
+        ]
+    }
+    # two default win conditions: a broken rule of the level
+    document["levels"][0]["conditions"].append({"type": "WIN_KEY", "keys": ["SHANOTHER"]})
+
+    with pytest.raises(exceptions.ScenarioErrors) as e:
+        parse_uploaded_game(scn.RawGameScenario(scn=document, files={}), retort)
+
+    assert {type(error) for error in e.value.errors} == {
+        exceptions.GameConditionsError,
+        exceptions.LevelError,
+    }
+
+
+def test_malformed_document_is_not_shown_as_is(document: dict, retort: Retort):
+    document = copy.deepcopy(document)
+    document["levels"] = "not a list"
+
+    with pytest.raises(exceptions.ScenarioNotCorrect) as e:
+        parse_uploaded_game(scn.RawGameScenario(scn=document, files={}), retort)
+
+    assert type(e.value) is exceptions.ScenarioNotCorrect
+
+
+def test_valid_document_is_parsed(document: dict, retort: Retort):
+    game = parse_uploaded_game(scn.RawGameScenario(scn=document, files={}), retort)
+
+    assert game.game_wide.is_empty()

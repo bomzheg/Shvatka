@@ -5,7 +5,7 @@
 |===
 | SHEP | 0020
 | Title | Game-wide bonus keys
-| Status | `Draft`
+| Status | `Partially implemented`
 | Created | 2026-12-07
 | Updated | 2026-12-07
 | Related | issue #424, SHEP-0004
@@ -75,15 +75,31 @@ If a joker key is ever wanted, it will be its own SHEP.
 
 === Where the conditions live
 
-`GameScenario` gets a `game_conditions` list next to `levels`: the same
+`GameScenario` gets a `game_wide` object next to `levels`, and the keys are its
+`conditions` list: the same
 `KeyEffectsCondition` objects that levels use, under the effects restriction
 above. Reusing the class means the same validation, serialization and editor
 code. A condition can have more than one key ("enter all three to get the
 bonus"); the state below makes that work without extra effort.
 
-Storage: a nullable JSONB column on `games`, in the same format as a level's
-`scenario` column. The scenario export (zip) and import carry
-`game_conditions`. Files referenced by hints in game conditions are checked by
+`game_wide` is an object rather than the bare list so that the next property
+of the whole game is one more key in it, not one more field of the scenario
+and one more column:
+
+[source,yaml]
+----
+name: My game
+levels: [...]
+game_wide:
+  conditions:
+    - type: EFFECTS_KEY
+      keys: [SHBONUS]
+      effects: {id: ..., bonus_minutes: 5}
+----
+
+Storage: a nullable JSONB column `games.game_wide` holding that object,
+loaded and dumped by the same retort as a level's `scenario` column. The
+scenario export (zip) and import carry `game_wide`. Files referenced by hints in game conditions are checked by
 `check_all_files_saved`, like level files.
 
 Alternative considered: a flag on a level condition ("this key works on every
@@ -94,11 +110,11 @@ rule, and the editor would have to show a level's keys in two places.
 === Checking order
 
 `KeyProcessor.submit_key` checks the current level first. Only when the level
-returns `WrongKeyDecision` does it check `game_conditions`. A key the level
+returns `WrongKeyDecision` does it check `game_wide.conditions`. A key the level
 knows is always the level's.
 
 On top of that, scenario validation rejects a key that appears both in a level
-and in `game_conditions`. That way the order above is never visible to anyone,
+and in `game_wide.conditions`. That way the order above is never visible to anyone,
 and an author who made a typo gets an error, not a silent rule.
 
 === State: once per game
@@ -111,7 +127,7 @@ Game conditions get a state scoped to the game, not to the `level_time`:
   this path, as the issue asks.
 
 A wrong key keeps today's behaviour, scoped to the current level: it goes
-through the level path, is not found in `game_conditions` either, and is
+through the level path, is not found in `game_wide.conditions` either, and is
 saved as a wrong key of the current level.
 
 So a correct game-wide key typed again, on the same or another level, is a
@@ -175,7 +191,7 @@ the results.
 Both the bot and the web editor get a "game keys" screen next to the level
 list, reusing the effects-key dialogs that exist for levels. This is the
 largest part of the work, so it is split into its own phases below. Until it
-lands, `game_conditions` can be set through scenario upload (zip/JSON).
+lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
 
 == Consequences
 
@@ -187,7 +203,7 @@ lands, `game_conditions` can be set through scenario upload (zip/JSON).
 * A new column on `games` and a new `KeyType` value: one migration, nothing to
   backfill (existing games have no game conditions).
 * Scenario format change. Old scenarios load unchanged (the field is
-  optional). A scenario with `game_conditions` can't be loaded by an older
+  optional). A scenario with `game_wide.conditions` can't be loaded by an older
   server, which is acceptable: scenarios don't travel between server versions.
 * The no-navigation rule is a one-way door in practice: once authors rely on
   "game keys never move you", adding level-up later has to be a separate,
@@ -200,12 +216,12 @@ lands, `game_conditions` can be set through scenario upload (zip/JSON).
 | Phase | Content | Status
 
 | 1
-| Domain and play: `GameScenario.game_conditions` with validation (no
+| Domain and play: `GameScenario.game_wide` with validation (no
   navigation, no overlap with level keys, files saved), DB column and
   migration, export/import, `KeyType.game_bonus`, the second step in
   `KeyProcessor.submit_key` with game-scoped state. Unit tests for the domain
   rules, integration tests for submission.
-| ⏳ not started
+| ✅ done
 
 | 2
 | Results: "game bonus" column in the results table and in the API game
@@ -223,7 +239,46 @@ lands, `game_conditions` can be set through scenario upload (zip/JSON).
 
 == Deviations from the plan
 
-None yet.
+* Phase 1: the conditions are a `GameConditions` sequence (like a level's
+  `Conditions`), not a bare list, so its validation and its check live in one
+  place. Its errors are `GameConditionsError`, shown to the author in Russian.
+* Phase 1, in review: the keys moved from a top-level `game_conditions` list
+  into the `game_wide` object (`GameWideScenario`), so that later game-wide
+  properties extend the object instead of the scenario and the table.
+* Phase 1, in review: a game key is a `GameKeyEffectsCondition`, a subclass of
+  the level's `KeyEffectsCondition` with the same document shape, which saves
+  the key it accepts as `game_bonus`. `GameConditions.check` runs all its
+  conditions and picks by the returned decisions, like `LevelScenario.check`;
+  `KeyProcessor` keeps the level's wrong key unless the game-wide decision is a
+  correct one. Nothing outside a condition looks at its keys or builds a
+  decision.
+* Phase 1, in review: a level without key conditions (it ends only by a timer)
+  decides nothing about a typed key, and a game key still counts there: every
+  level decision except a correct key goes to the game-wide check. Any other
+  key on such a level is still ignored, as before.
+* Phase 1, in review: an effects id of a game key can't repeat an effects id
+  of any level, and every broken rule of an uploaded scenario is reported at
+  once (`ScenarioErrors`).
+* Phase 1: a scenario document *without* the `game_wide` key keeps the game's
+  stored one instead of clearing it; a `game_wide` without conditions clears
+  them. The
+  web editor builds the whole document from its form and knows nothing about
+  game keys until phase 4, so every save from it would otherwise wipe them.
+  The levels of such a document are still checked against the kept keys. All
+  three save paths (zip, `PUT /games/my/{id}/scenario`, admin edit) share this
+  in `save_game_wide`.
+* Phase 1: hint files of game keys are linked to the game (`game_files`), and
+  both the file deletion and the garbage collector treat them as used, the way
+  they treat the release.
+* Phase 1: the game conditions are not part of `FullGame`. `KeyProcessor` reads
+  them only after the level calls a key wrong, so a correct level key costs no
+  extra query.
+* Until phase 3, a single level edited in the bot is not checked against the
+  game keys. The checking order keeps that harmless: the level's key wins and
+  the game key with the same text never fires.
+* Until phase 2, a game key's bonus shows up in the results under the level it
+  was typed on, and the web key log shows the new `game_bonus` type with the
+  "unknown" icon.
 
 == Open questions
 

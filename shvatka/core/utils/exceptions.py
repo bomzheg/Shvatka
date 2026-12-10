@@ -1,4 +1,5 @@
 import typing
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
@@ -114,6 +115,19 @@ class ScenarioNotCorrect(SHError):
         return result
 
 
+class ScenarioErrors(ScenarioNotCorrect):
+    notify_user = "В сценарии несколько ошибок"
+
+    def __init__(self, errors: Sequence[SHError], *args: Any, **kwargs) -> None:
+        super().__init__(
+            *args,
+            text="; ".join(e.text for e in errors),
+            notify_user="\n".join(e.notify_user for e in errors if e.notify_user),
+            **kwargs,
+        )
+        self.errors = list(errors)
+
+
 class ChatNotFound(SHError):
     notify_user = "Такой чат не найден"
     doc_page = DocPage.CREATE_CHAT
@@ -184,6 +198,10 @@ class SaltNotExist(SaltError):
 
 class GameError(SHError):
     notify_user = "Ошибка связанная с игрой"
+
+
+class GameConditionsError(GameError):
+    notify_user = "Ошибка в бонусных ключах игры"
 
 
 class GameHasAnotherAuthor(GameError):

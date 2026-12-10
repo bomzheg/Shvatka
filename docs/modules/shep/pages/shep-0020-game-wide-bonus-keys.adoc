@@ -252,6 +252,10 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
   `KeyProcessor` keeps the level's wrong key unless the game-wide decision is a
   correct one. Nothing outside a condition looks at its keys or builds a
   decision.
+* Phase 1, in review: a level without key conditions (it ends only by a timer)
+  decides nothing about a typed key, and a game key still counts there: every
+  level decision except a correct key goes to the game-wide check. Any other
+  key on such a level is still ignored, as before.
 * Phase 1, in review: an effects id of a game key can't repeat an effects id
   of any level, and every broken rule of an uploaded scenario is reported at
   once (`ScenarioErrors`).

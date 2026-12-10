@@ -308,3 +308,79 @@ async def test_wrong_key_stays_a_wrong_key_of_the_level(
     view.assert_wrong_key_only(expected_key("SHWRONG", enums.KeyType.wrong, 1, harry, gryffindor))
     view.assert_no_unchecked()
     scheduler.assert_no_unchecked()
+
+
+TIMER_ONLY_FIRST_LEVEL: list[dict] = [
+    {
+        "type": "EFFECTS_TIMER",
+        "action_time": 10,
+        "effects": {"id": "019d16d6-95f5-7c85-bae6-7a1a84932b00", "level_up": True},
+    },
+]
+
+
+@pytest_asyncio.fixture
+async def started_game_with_timer_only_level(
+    complex_scn: scn.RawGameScenario,
+    gryffindor: dto.Team,
+    slytherin: dto.Team,
+    author: dto.Player,
+    harry: dto.Player,
+    ron: dto.Player,
+    hermione: dto.Player,
+    draco: dto.Player,
+    dao: HolderDao,
+    dishka_request: AsyncContainer,
+    retort: Retort,
+    file_gateway: FileGateway,
+) -> dto.FullGame:
+    raw = with_game_conditions(complex_scn, GAME_CONDITIONS)
+    # the first level ends only by its timer: it has no key at all
+    raw.scn["levels"][0]["conditions"] = copy.deepcopy(TIMER_ONLY_FIRST_LEVEL)
+    game = await upsert_game(raw, author, GameUpserterImpl(dao), retort, file_gateway)
+    await dao.commit()
+    game = await add_waivers(
+        game=game,
+        gryffindor=gryffindor,
+        slytherin=slytherin,
+        author=author,
+        harry=harry,
+        ron=ron,
+        hermione=hermione,
+        draco=draco,
+        dao=dao,
+        request_dishka=dishka_request,
+    )
+    return await set_game_started(game, [gryffindor, slytherin], dao)
+
+
+@pytest.mark.asyncio
+async def test_game_key_counts_on_a_level_without_keys(
+    started_game_with_timer_only_level: dto.FullGame,
+    harry: dto.Player,
+    gryffindor: dto.Team,
+    dao: HolderDao,
+    check_dao: HolderDao,
+    locker: KeyCheckerFactory,
+    scheduler: SchedulerMock,
+):
+    game = started_game_with_timer_only_level
+    view = GameViewMock()
+    check_key = build_key_checker(game, dao, locker, scheduler, view)
+    identity = MockIdentityProvider(player=harry, team=gryffindor)
+
+    await check_key(key=GAME_KEY, input_container=MockInputContainer(), identity=identity)
+
+    view.asser_bonus_hint_key_only(
+        expected_key(GAME_KEY, enums.KeyType.game_bonus, 0, harry, gryffindor),
+        (hints.PhotoHint(type="photo", file_guid=GUID, caption="game bonus"),),
+    )
+    assert await bonus_minutes(check_dao, gryffindor, game) == [3]
+
+    await check_key(key=GAME_KEY, input_container=MockInputContainer(), identity=identity)
+    view.assert_duplicate_key_only(
+        expected_key(GAME_KEY, enums.KeyType.game_bonus, 0, harry, gryffindor, is_duplicate=True)
+    )
+    view.assert_no_unchecked()
+    scheduler.assert_no_unchecked()
+    assert await bonus_minutes(check_dao, gryffindor, game) == [3]

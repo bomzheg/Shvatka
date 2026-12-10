@@ -57,8 +57,10 @@ class KeyProcessor:
                 action_=action.TypedKeyAction(key=key),
                 state=state,
             )
-            if isinstance(decision, action.WrongKeyDecision):
-                # a key the level knows is always the level's (SHEP-0020)
+            if not isinstance(decision, action.TypedKeyDecision):
+                # a key the level knows is always the level's (SHEP-0020).
+                # A level without key conditions (only timers) decides nothing
+                # about a typed key, and a game key still counts there.
                 decision = await self.check_game_wide(key, team, game, decision)
             if isinstance(decision, action.KeyDecision):
                 if isinstance(decision, action.KeyEffectsDecision):
@@ -110,8 +112,8 @@ class KeyProcessor:
         key: str,
         team: dto.Team,
         game: dto.Game,
-        level_decision: action.WrongKeyDecision,
-    ) -> action.KeyDecision:
+        level_decision: action.Decision,
+    ) -> action.Decision:
         game_wide = await self.dao.get_game_wide(game)
         if game_wide.is_empty():
             return level_decision
@@ -123,7 +125,8 @@ class KeyProcessor:
         )
         if isinstance(decision, action.TypedKeyDecision):
             return decision
-        # wrong for the whole game too: a wrong key of the level, duplicates counted there
+        # wrong for the whole game too: the level's decision stands,
+        # so wrong keys and their duplicates are counted per level as before
         return level_decision
 
 

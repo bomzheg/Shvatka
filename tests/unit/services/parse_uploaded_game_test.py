@@ -35,6 +35,25 @@ def test_error_of_game_keys_reaches_the_author(document: dict, retort: Retort):
     assert e.value.notify_user == e.value.errors[0].notify_user
 
 
+def test_game_key_repeating_a_level_key_reaches_the_author(document: dict, retort: Retort):
+    # checked by the root model itself, above any loader adaptix wraps
+    document = copy.deepcopy(document)
+    document[scn.GAME_WIDE_KEY] = {
+        "conditions": [
+            {
+                "type": "EFFECTS_KEY",
+                "keys": ["SHOOT"],
+                "effects": {"id": "019d16d6-95f5-7c85-bae6-7a1a84932ac9", "bonus_minutes": 1},
+            }
+        ]
+    }
+
+    with pytest.raises(exceptions.ScenarioErrors) as e:
+        parse_uploaded_game(scn.RawGameScenario(scn=document, files={}), retort)
+
+    assert [type(error) for error in e.value.errors] == [exceptions.GameConditionsError]
+
+
 def test_every_broken_rule_reaches_the_author(document: dict, retort: Retort):
     document = copy.deepcopy(document)
     document[scn.GAME_WIDE_KEY] = {

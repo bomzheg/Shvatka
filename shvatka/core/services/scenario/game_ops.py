@@ -22,6 +22,10 @@ def parse_uploaded_game(game: scn.RawGameScenario, retort: Retort) -> scn.Upload
         return retort.load(game.scn, scn.UploadedGameScenario)
     except LoadError as e:
         raise _scenario_error(e) from e
+    except exceptions.SHError as e:
+        # the root model checks its parts together in __post_init__ (game keys
+        # against level keys), and adaptix has no loader above it to wrap that
+        raise exceptions.ScenarioErrors(errors=[e]) from e
 
 
 @dataclass(frozen=True)

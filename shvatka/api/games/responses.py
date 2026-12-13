@@ -285,7 +285,8 @@ class BonusEvent:
     key: str | None
     level_time_id: int | None
     level_number: int | None
-    """Level it was earned on. None when unresolved — then count it in the total only."""
+    """Level it was earned on. None when unresolved or for a bonus of a game key
+    (source ``game_key``, SHEP-0020) — then count it in the total only."""
 
     @classmethod
     def from_core(cls, core: CoreBonusEvent) -> "BonusEvent":

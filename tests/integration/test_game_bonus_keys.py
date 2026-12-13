@@ -6,7 +6,9 @@ import pytest_asyncio
 from adaptix import Retort
 from dishka import AsyncContainer
 
+from shvatka.core.games.dto import BonusSource
 from shvatka.core.games.interactors import CheckKeyInteractor
+from shvatka.core.games.results import resolve_bonus_levels
 from shvatka.core.interfaces.clients.file_storage import FileGateway
 from shvatka.core.models import dto, enums
 from shvatka.core.models.dto import hints, scn
@@ -385,3 +387,31 @@ async def test_game_key_counts_on_a_level_without_keys(
     view.assert_no_unchecked()
     scheduler.assert_no_unchecked()
     assert await bonus_minutes(check_dao, gryffindor, game) == [3]
+
+
+@pytest.mark.asyncio
+async def test_game_key_bonus_is_marked_and_tied_to_no_level(
+    started_game_with_game_keys: dto.FullGame,
+    harry: dto.Player,
+    gryffindor: dto.Team,
+    dao: HolderDao,
+    check_dao: HolderDao,
+    locker: KeyCheckerFactory,
+    scheduler: SchedulerMock,
+):
+    game = started_game_with_game_keys
+    view = GameViewMock()
+    check_key = build_key_checker(game, dao, locker, scheduler, view)
+    identity = MockIdentityProvider(player=harry, team=gryffindor)
+
+    for key in ("SHBONUS", GAME_KEY):  # a level bonus (10 min) and a game one (3 min)
+        await check_key(key=key, input_container=MockInputContainer(), identity=identity)
+
+    bonuses = (await check_dao.events.get_game_bonuses_by_teams(game))[gryffindor.id]
+    assert [(b.source, b.key, b.minutes) for b in bonuses] == [
+        (BonusSource.key, "SHBONUS", 10),
+        (BonusSource.game_key, GAME_KEY, 3),
+    ]
+    level_times = await check_dao.level_time.get_team_level_times(gryffindor, game)
+    resolved = resolve_bonus_levels(level_times, bonuses)
+    assert [b.level_number for b in resolved] == [0, None]

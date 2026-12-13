@@ -115,6 +115,14 @@ def test_source_and_key_survive_routing(level_times: list[dto.LevelTime]):
     ]
 
 
+def test_game_key_bonus_is_tied_to_no_level(level_times: list[dto.LevelTime]):
+    # typed on level 1, but the author tied it to no level (SHEP-0020)
+    resolved = resolve_bonus_levels(
+        level_times, [_bonus(3.0, level_time_id=11, source=BonusSource.game_key, key="SHGAME")]
+    )
+    assert [(b.level_number, b.level_time_id) for b in resolved] == [(None, 11)]
+
+
 class TestTeamLevelsBonuses:
     def test_no_bonuses_at_all(self, team: dto.Team, level_times: list[dto.LevelTime]):
         team_levels = self._to_team_levels(team, level_times, None)
@@ -170,6 +178,31 @@ class TestTeamLevelsBonuses:
             start=timedelta(),
         )
         assert by_levels == team_levels.get_total_bonus() == timedelta(minutes=4)
+
+    def test_game_bonus_is_counted_apart_from_levels(
+        self, team: dto.Team, level_times: list[dto.LevelTime]
+    ):
+        team_levels = self._to_team_levels(
+            team,
+            level_times,
+            [
+                _bonus(5.0, level_time_id=11),
+                _bonus(3.0, level_time_id=11, source=BonusSource.game_key, key="SHGAME"),
+                _bonus(7.0, level_time_id=None, offset=-10),
+            ],
+        )
+        assert team_levels.get_level_bonus(1) == timedelta(minutes=5)
+        # a bonus whose level is unknown is no game bonus
+        assert team_levels.has_game_bonus()
+        assert team_levels.get_game_bonus() == timedelta(minutes=3)
+        assert team_levels.get_total_bonus() == timedelta(minutes=15)
+
+    def test_no_game_bonus(self, team: dto.Team, level_times: list[dto.LevelTime]):
+        team_levels = self._to_team_levels(
+            team, level_times, [_bonus(7.0, level_time_id=None, offset=-10)]
+        )
+        assert not team_levels.has_game_bonus()
+        assert team_levels.get_game_bonus() == timedelta()
 
     @staticmethod
     def _to_team_levels(

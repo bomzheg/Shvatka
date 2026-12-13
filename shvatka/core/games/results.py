@@ -31,6 +31,7 @@ FIRST_TEAM_NAME = CellAddress(row=GAME_NAME.row + 3, column=LABEL_COLUMN)
 BLOCK_GAP_ROWS = 2
 BONUSES_TITLE = "Бонусы, мин"
 TOTAL_TITLE = "Итого"
+GAME_BONUS_TITLE = "Бонус игры"
 START_TITLE = 0
 LEVEL_TIMES_TITLE = "Время взятия"
 LEVEL_DURATIONS_TITLE = "Время на уровне"
@@ -58,13 +59,23 @@ class TeamLevels(typing.NamedTuple):
     levels_times: dict[int, list[LevelTime]]
     levels_timedelta: dict[int, list[LevelTimedelta]]
     bonuses: dict[int | None, list[BonusEvent]]
-    """Bonuses and penalties routed by level number. The None key means level unknown."""
+    """Bonuses and penalties routed by level number. The None key means no level:
+    bonuses of game keys (SHEP-0020) and those whose level is unknown."""
 
     def get_level_bonus(self, level_number: int) -> timedelta:
         return sum(
             (be.td for be in self.bonuses.get(level_number, [])),
             start=timedelta(seconds=0),
         )
+
+    def get_game_bonus(self) -> timedelta:
+        return sum(
+            (be.td for be in self.bonuses.get(None, []) if be.is_game_wide),
+            start=timedelta(seconds=0),
+        )
+
+    def has_game_bonus(self) -> bool:
+        return any(be.is_game_wide for be in self.bonuses.get(None, []))
 
     def get_total_bonus(self) -> timedelta:
         return sum(
@@ -382,21 +393,31 @@ def _add_bonuses_part(
 ) -> int:
     if not any(team_levels.bonuses for team_levels in results.data):
         return row - BLOCK_GAP_ROWS
-    total_column = _level_column(len(game.levels))
+    # bonuses of game keys are tied to no level (SHEP-0020): a column of their own,
+    # only in a game where a team has found one
+    game_bonus_column = (
+        _level_column(len(game.levels))
+        if any(team_levels.has_game_bonus() for team_levels in results.data)
+        else None
+    )
+    total_column = _level_column(len(game.levels) + (game_bonus_column is not None))
     first_row = _add_levels_header(table, game, row, BONUSES_TITLE)
-    # the total is a column of its own: its caption goes where the level names are,
+    # extra columns: their caption goes where the level names are,
     # and the number row under it stays empty rather than ragged
-    table[CellAddress(row=first_row - 2, column=total_column)] = Cell(
-        value=TOTAL_TITLE, style=CellStyle.HEADER
-    )
-    table[CellAddress(row=first_row - 1, column=total_column)] = Cell(
-        value=None, style=CellStyle.HEADER
-    )
+    for column, title in ((game_bonus_column, GAME_BONUS_TITLE), (total_column, TOTAL_TITLE)):
+        if column is None:
+            continue
+        table[CellAddress(row=first_row - 2, column=column)] = Cell(
+            value=title, style=CellStyle.HEADER
+        )
+        table[CellAddress(row=first_row - 1, column=column)] = Cell(
+            value=None, style=CellStyle.HEADER
+        )
     _fill_grid(
         table,
         CellAddress(row=first_row, column=_level_column(0)),
         rows=len(results.data),
-        columns=len(game.levels),
+        columns=len(game.levels) + (game_bonus_column is not None),
     )
     for i, team_levels in enumerate(results.data):
         table[CellAddress(row=first_row + i, column=LABEL_COLUMN)] = Cell(
@@ -407,6 +428,10 @@ def _add_bonuses_part(
                 continue
             table[CellAddress(row=first_row + i, column=_level_column(level_number))] = Cell(
                 value=sum(be.minutes for be in bonus_events), style=CellStyle.DATA
+            )
+        if game_bonus_column is not None and team_levels.has_game_bonus():
+            table[CellAddress(row=first_row + i, column=game_bonus_column)] = Cell(
+                value=team_levels.get_game_bonus().total_seconds() / 60, style=CellStyle.DATA
             )
         table[CellAddress(row=first_row + i, column=total_column)] = Cell(
             value=team_levels.get_total_bonus().total_seconds() / 60, style=CellStyle.ACCENT
@@ -442,6 +467,10 @@ def resolve_bonus_levels(
     levels_by_time_id = {lt.id: lt.level_number for lt in level_times}
     result = []
     for bonus in bonuses:
+        if bonus.is_game_wide:
+            # the author tied it to no level: not the level it was typed on (SHEP-0020)
+            result.append(bonus.with_level_number(None))
+            continue
         level_number = (
             levels_by_time_id.get(bonus.level_time_id) if bonus.level_time_id is not None else None
         )

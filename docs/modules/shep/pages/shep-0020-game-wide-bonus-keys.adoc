@@ -226,7 +226,7 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
 | 2
 | Results: "game bonus" column in the results table and in the API game
   stat.
-| ⏳ not started
+| ✅ done
 
 | 3
 | Bot editor: "game keys" screen in the scenario editor.
@@ -234,6 +234,9 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
 
 | 4
 | Web editor (`shvatka-ui`): "game keys" screen, API endpoints for it.
+  Scenario errors: the ui translates `ScenarioErrors` and shows every broken
+  rule from its `properties.errors` (`type`, `text`, `description`), not only
+  the joined message.
 | ⏳ not started
 |===
 
@@ -278,9 +281,18 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
 * Until phase 3, a single level edited in the bot is not checked against the
   game keys. The checking order keeps that harmless: the level's key wins and
   the game key with the same text never fires.
-* Until phase 2, a game key's bonus shows up in the results under the level it
-  was typed on, and the web key log shows the new `game_bonus` type with the
-  "unknown" icon.
+* Phase 2: the marker on `BonusEvent` is its source, `BonusSource.game_key`
+  (`is_game_wide`), read from the `game_bonus` type of the key that caused the
+  event. `resolve_bonus_levels` gives such a bonus no level, so it goes under
+  the `None` key next to bonuses whose level is unknown; only the marked ones
+  are summed in the "game bonus" column (`TeamLevels.get_game_bonus`). The
+  column is printed only in a game where some team found a game key, so the
+  table of every other game is unchanged.
+* Phase 2: the api game stat needs no new field: a game key's bonus comes with
+  `source: game_key` and `level_number: null`, which the web results already
+  count in the total only. The web results have no column of their own for it
+  yet; the tooltip names it "ключ игры". The web key log shows `game_bonus`
+  as a correct bonus key.
 
 == Open questions
 

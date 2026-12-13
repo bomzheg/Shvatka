@@ -40,6 +40,16 @@ class KeyTimeDao(BaseDAO[models.KeyTime]):
         )
         return {key.key_text for key in result.all()}
 
+    async def get_typed_game_bonus_keys(self, game: dto.Game, team: dto.Team) -> set[str]:
+        result: ScalarResult[str] = await self.session.scalars(
+            select(models.KeyTime.key_text).where(
+                models.KeyTime.game_id == game.id,
+                models.KeyTime.team_id == team.id,
+                models.KeyTime.type_ == enums.KeyType.game_bonus,
+            )
+        )
+        return set(result.all())
+
     async def get_team_typed_keys(
         self,
         game: dto.Game,

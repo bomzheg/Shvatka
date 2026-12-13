@@ -363,7 +363,12 @@ class CheckKeyInteractor(GamePlayBaseInteractor):
         match new_key.type_:
             case enums.KeyType.wrong:
                 return [WrongKey(key=new_key, input_container=input_container)]
-            case enums.KeyType.effects | enums.KeyType.bonus | enums.KeyType.simple:
+            case (
+                enums.KeyType.effects
+                | enums.KeyType.bonus
+                | enums.KeyType.simple
+                | enums.KeyType.game_bonus
+            ):
                 return [
                     EffectsKey(
                         key=new_key,

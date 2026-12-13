@@ -109,7 +109,7 @@ came out of it*.
 
 | xref:shep-0020-game-wide-bonus-keys.adoc[SHEP-0020]
 | Game-wide bonus keys
-| Draft
+| Accepted, partially implemented
 |===
 
 == Status vocabulary

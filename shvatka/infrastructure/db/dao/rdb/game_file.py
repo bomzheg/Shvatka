@@ -25,8 +25,12 @@ class GameFileDao(BaseDAO[models.GameFile]):
 
     async def add_game_files(self, game_id: int, file_ids: Collection[int]) -> None:
         existing = await self.get_file_ids(game_id)
-        for file_id in set(file_ids) - existing:
+        new_ids = set(file_ids) - existing
+        for file_id in new_ids:
             self._save(models.GameFile(game_id=game_id, file_id=file_id))
+        if new_ids:
+            # the next call reads `existing` with a query: it must see these rows
+            await self.session.flush()
 
     async def count_for_file(self, file_id: int) -> int:
         result = await self.session.execute(

@@ -33,7 +33,7 @@ class KeyEmoji(enum.Enum):
                 return KeyEmoji.correct
             case enums.KeyType.wrong:
                 return KeyEmoji.incorrect
-            case enums.KeyType.bonus:
+            case enums.KeyType.bonus | enums.KeyType.game_bonus:
                 return KeyEmoji.bonus
             case enums.KeyType.effects:
                 return KeyEmoji.effects

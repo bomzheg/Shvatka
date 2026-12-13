@@ -75,6 +75,7 @@ class PlayerDao(BaseDAO[models.Player]):
                                     enums.KeyType.simple,
                                     enums.KeyType.bonus,
                                     enums.KeyType.effects,
+                                    enums.KeyType.game_bonus,
                                 ]
                             ),
                             1,

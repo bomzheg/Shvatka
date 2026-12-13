@@ -6,3 +6,4 @@ class KeyType(StrEnum):
     simple = auto()
     bonus = auto()
     effects = auto()
+    game_bonus = auto()

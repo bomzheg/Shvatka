@@ -16,6 +16,7 @@ from .interface import (
 )
 from .keys import (
     BonusKey,
+    GameKeyEffectsCondition,
     KeyCondition,
     KeyDecision,
     KeyEffectsCondition,

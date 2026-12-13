@@ -43,7 +43,11 @@ from shvatka.core.services.scenario.files import (
     sync_files_for_level,
     upsert_files,
 )
-from shvatka.core.services.scenario.game_ops import parse_uploaded_game, split_changes
+from shvatka.core.services.scenario.game_ops import (
+    parse_uploaded_game,
+    save_game_wide,
+    split_changes,
+)
 from shvatka.core.utils import exceptions
 from shvatka.core.utils.exceptions import AnotherGameIsActive, CantEditGame
 
@@ -70,6 +74,7 @@ async def upsert_game(
     guids = await upsert_files(author, raw_scn.files, game_scn.files, dao, file_gateway)
     check_all_files_saved(game=game_scn, guids=guids)
     game = await dao.upsert_game(author, game_scn)
+    await save_game_wide(game, document, game_scn, dao)
     levels = await save_game_levels(author, game, game_scn.levels, dao, changes)
     await dao.bump_scenario_version(game.id)
     return game.to_full_game(levels)
@@ -98,6 +103,7 @@ async def update_game_scenario(
             )
         await dao.rename_game(game, game_scn.name)
         game.name = game_scn.name
+    await save_game_wide(game, document, game_scn, dao)
     levels = await save_game_levels(author, game, game_scn.levels, dao, changes)
     await dao.bump_scenario_version(game.id)
     # the draft became the scenario: it has nothing left to keep (SHEP-0016)
@@ -189,6 +195,7 @@ async def get_game_package(
         levels=[level.scenario for level in game.levels],
         files=file_metas,
         __model_version__=1,
+        game_wide=await dao.get_game_wide(game.id),
     )
     if game.is_complete():
         assert game.start_at

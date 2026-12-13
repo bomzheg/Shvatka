@@ -63,8 +63,10 @@ def test_deserialize_invalid_level(simple_scn: RawGameScenario, retort: Retort):
 def test_deserialize_bonus_hint_without_correct_guid(
     no_file_guid_scn: RawGameScenario, retort: Retort
 ):
-    with pytest.raises(exceptions.FileNotFound):
+    with pytest.raises(exceptions.ScenarioErrors) as e:
         parse_uploaded_game(no_file_guid_scn, retort)
+
+    assert [type(error) for error in e.value.errors] == [exceptions.FileNotFound]
 
 
 def test_reupload_scenario_with_file_without_tg_file_id(

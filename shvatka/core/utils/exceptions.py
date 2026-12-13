@@ -116,16 +116,32 @@ class ScenarioNotCorrect(SHError):
 
 
 class ScenarioErrors(ScenarioNotCorrect):
-    notify_user = "В сценарии несколько ошибок"
+    """A scenario that can't be loaded, with every broken rule found in it.
 
-    def __init__(self, errors: Sequence[SHError], *args: Any, **kwargs) -> None:
+    Always this type, whether the rules broken are none (the document is
+    malformed: what is wrong is only logged), one or many, so callers handle
+    one exception and the author sees every error at once.
+    """
+
+    notify_user = "Сценарий не может быть загружен"
+
+    def __init__(self, errors: Sequence[SHError] = (), *args: Any, **kwargs) -> None:
         super().__init__(
             *args,
-            text="; ".join(e.text for e in errors),
-            notify_user="\n".join(e.notify_user for e in errors if e.notify_user),
+            text="; ".join(e.text for e in errors) or "scenario can't be loaded",
+            notify_user="\n".join(e.notify_user for e in errors if e.notify_user) or None,
             **kwargs,
         )
         self.errors = list(errors)
+
+    def get_properties(self) -> dict[str, Any]:
+        return {
+            **super().get_properties(),
+            "errors": [
+                {"type": type(e).__name__, "text": e.text, "description": e.notify_user}
+                for e in self.errors
+            ],
+        }
 
 
 class ChatNotFound(SHError):

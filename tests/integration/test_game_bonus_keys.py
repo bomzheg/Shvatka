@@ -184,7 +184,7 @@ async def test_game_key_overlapping_a_level_key_is_refused(
 ):
     overlapping = copy.deepcopy(GAME_CONDITIONS)
     overlapping[0]["keys"] = ["SHOOT"]  # the win key of the second level
-    with pytest.raises(exceptions.GameConditionsError):
+    with pytest.raises(exceptions.ScenarioErrors) as e:
         await upsert_game(
             with_game_conditions(complex_scn, overlapping),
             author,
@@ -192,6 +192,7 @@ async def test_game_key_overlapping_a_level_key_is_refused(
             retort,
             file_gateway,
         )
+    assert [type(error) for error in e.value.errors] == [exceptions.GameConditionsError]
 
 
 @pytest.mark.asyncio

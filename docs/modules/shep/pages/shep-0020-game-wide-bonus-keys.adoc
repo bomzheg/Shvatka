@@ -258,7 +258,9 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
   key on such a level is still ignored, as before.
 * Phase 1, in review: an effects id of a game key can't repeat an effects id
   of any level, and every broken rule of an uploaded scenario is reported at
-  once (`ScenarioErrors`).
+  once: a scenario that can't be loaded always raises `ScenarioErrors` with
+  every broken rule in it (none, one or many), listed for the api client in
+  `properties.errors`; any other loading error is logged, never shown.
 * Phase 1: a scenario document *without* the `game_wide` key keeps the game's
   stored one instead of clearing it; a `game_wide` without conditions clears
   them. The

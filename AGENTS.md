@@ -367,9 +367,11 @@ overrides) lives in `pyproject.toml`.
   object for what it knows (`level.get_all_keys()`, `game_wide.get_guids()`)
   instead of reaching through it (Law of Demeter). SHEP-0020.
 - **Every broken rule of an uploaded scenario reaches the author.** adaptix
-  collects loader errors into a group: `parse_uploaded_game` raises the single
-  `SHError` as itself, several as `ScenarioErrors`, and only logs the rest
-  (never shown — they can carry anything).
+  collects loader errors into a group: `parse_uploaded_game` splits its leaves
+  into domain errors and the rest, logs every one of the rest (never shown —
+  they can carry anything) and always raises `ScenarioErrors` with the domain
+  ones, be there none, one or many. The api lists them in
+  `properties.errors`.
 - **Keys of a condition are an ordered tuple, never a set.** A `set[str]` dumps
   in hash order, which python randomises per process, so the author's order
   came back shuffled on every restart. Build them with `unique_keys(...)`

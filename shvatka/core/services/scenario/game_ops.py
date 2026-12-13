@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Iterator
+from dataclasses import dataclass, field
 
 from adaptix import Retort
 from adaptix.load_error import LoadError
@@ -23,29 +24,39 @@ def parse_uploaded_game(game: scn.RawGameScenario, retort: Retort) -> scn.Upload
         raise _scenario_error(e) from e
 
 
-def _scenario_error(error: LoadError) -> exceptions.SHError:
+@dataclass(frozen=True)
+class LoadErrors:
+    domain: list[exceptions.SHError] = field(default_factory=list)
+    """Broken rules of the scenario: the author is shown every one."""
+    other: list[BaseException] = field(default_factory=list)
+    """Anything else: never shown to the author, only logged."""
+
+
+def _scenario_error(error: LoadError) -> exceptions.ScenarioErrors:
     # adaptix collects what the loaders raised: every broken rule of the scenario
-    # reaches the author as itself, anything else is only logged, never shown
-    domain: BaseExceptionGroup | None = None
-    other: BaseException | None = error
-    if isinstance(error, BaseExceptionGroup):
-        domain, other = error.split(exceptions.SHError)
-    if other is not None:
+    # reaches the author, anything else is logged and only counted as "can't load"
+    errors = _split(error)
+    for other in errors.other:
         logger.warning("scenario can't be loaded", exc_info=other)
-    found = list(_leaves(domain)) if domain is not None else []
-    if not found:
-        return exceptions.ScenarioNotCorrect(text="scenario can't be loaded")
-    if len(found) == 1:
-        return found[0]
-    return exceptions.ScenarioErrors(errors=found)
+    return exceptions.ScenarioErrors(errors=errors.domain)
 
 
-def _leaves(group: BaseExceptionGroup) -> Iterator[exceptions.SHError]:
-    for error in group.exceptions:
-        if isinstance(error, BaseExceptionGroup):
-            yield from _leaves(error)
-        elif isinstance(error, exceptions.SHError):
-            yield error
+def _split(error: BaseException) -> LoadErrors:
+    result = LoadErrors()
+    for leaf in _leaves(error):
+        if isinstance(leaf, exceptions.SHError):
+            result.domain.append(leaf)
+        else:
+            result.other.append(leaf)
+    return result
+
+
+def _leaves(error: BaseException) -> Iterator[BaseException]:
+    if isinstance(error, BaseExceptionGroup):
+        for inner in error.exceptions:
+            yield from _leaves(inner)
+    else:
+        yield error
 
 
 def serialize(game: scn.FullGameScenario, retort: Retort) -> dict:

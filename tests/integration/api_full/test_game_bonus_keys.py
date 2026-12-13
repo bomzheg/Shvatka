@@ -116,7 +116,9 @@ async def test_game_key_with_level_up_is_refused(
     )
 
     assert resp.status_code == 422, resp.text
-    assert resp.json()["type"] == "GameConditionsError"
+    body = resp.json()
+    assert body["type"] == "ScenarioErrors"
+    assert [e["type"] for e in body["properties"]["errors"]] == ["GameConditionsError"]
 
 
 @pytest.mark.asyncio

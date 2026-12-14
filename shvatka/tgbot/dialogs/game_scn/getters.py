@@ -1,10 +1,12 @@
 from typing import Any
 
+from adaptix import Retort
 from aiogram_dialog import DialogManager
 from dishka import FromDishka
 from dishka.integrations.aiogram_dialog import inject
 
 from shvatka.core.interfaces.identity import IdentityProvider
+from shvatka.core.models.dto import action
 from shvatka.core.services.game import get_full_game
 from shvatka.core.services.level import get_all_my_free_levels
 from shvatka.infrastructure.db.dao.holder import HolderDao
@@ -45,3 +47,10 @@ async def select_full_game(
         "levels": game.levels,
         "game": game,
     }
+
+
+@inject
+async def get_game_wide_conditions(dialog_manager: DialogManager, retort: FromDishka[Retort], **_):
+    data = dialog_manager.dialog_data
+    conditions = retort.load(data["conditions"], list[action.GameKeyEffectsCondition])
+    return {"conditions": list(enumerate(conditions))}

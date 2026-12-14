@@ -42,6 +42,10 @@ class EditLevelInteractor:
         check_is_author(level, author)
         if level.game_id is not None:
             check_game_editable(await self.dao.get_game_by_id(level.game_id))
+            # a level of the game mustn't take a key of the whole game (SHEP-0020)
+            scn.check_game_wide_not_in_levels(
+                [scenario], await self.dao.get_game_wide(level.game_id)
+            )
         if scenario.id != level.name_id:
             raise LevelError(
                 level_id=level.db_id,

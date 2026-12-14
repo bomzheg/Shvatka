@@ -96,6 +96,10 @@ class GameEditSG(StatesGroup):
     add_level = State()
 
 
+class GameWideKeysSG(StatesGroup):
+    menu = State()
+
+
 class GameOrgsSG(StatesGroup):
     orgs_list = State()
     org_menu = State()

@@ -8,7 +8,7 @@ from zipfile import Path as ZipPath
 
 from adaptix import Retort
 
-from shvatka.core.games.adapters import GameNameEditor, MyGamesReader
+from shvatka.core.games.adapters import GameNameEditor, GameWideEditor, MyGamesReader
 from shvatka.core.games.drafts import MyGame
 from shvatka.core.interfaces.clients.file_storage import FileGateway, FileStorage
 from shvatka.core.interfaces.dal.complex import (
@@ -30,7 +30,7 @@ from shvatka.core.interfaces.scheduler import Scheduler
 from shvatka.core.models import dto, enums
 from shvatka.core.models.dto import hints, scn
 from shvatka.core.players.player import check_allow_be_author
-from shvatka.core.rules.game import check_can_add_file
+from shvatka.core.rules.game import check_can_add_file, check_game_editable
 from shvatka.core.season.services import LinkedSlotSync
 from shvatka.core.services.game import (
     cancel_planed_start,
@@ -114,6 +114,40 @@ class ChangeGameScenarioInteractor:
         game = await update_game_scenario(game_id, raw_scn, author, self.dao, self.retort)
         await self.dao.commit()
         return game
+
+
+@dataclass
+class GameWideReaderInteractor:
+    dao: GameWideEditor
+
+    async def __call__(self, game_id: int, identity: IdentityProvider) -> scn.GameWideScenario:
+        author = await identity.get_required_player()
+        check_allow_be_author(author)
+        game = await self.dao.get_by_id(id_=game_id, author=author)
+        return await self.dao.get_game_wide(game.id)
+
+
+@dataclass
+class EditGameWideInteractor:
+    """Saves the bonus keys of the whole game (SHEP-0020), as the bot's editor does."""
+
+    dao: GameWideEditor
+
+    async def __call__(
+        self, game_id: int, game_wide: scn.GameWideScenario, identity: IdentityProvider
+    ) -> scn.GameWideScenario:
+        author = await identity.get_required_player()
+        check_allow_be_author(author)
+        game = await self.dao.get_by_id(id_=game_id, author=author)
+        check_game_editable(game)
+        levels = await self.dao.get_game_levels(game)
+        scn.check_game_wide_not_in_levels([level.scenario for level in levels], game_wide)
+        await self.dao.set_game_wide(game.id, game_wide)
+        if guids := game_wide.get_guids():
+            await self.dao.add_game_files(game.id, await self.dao.get_ids_by_guids(guids))
+        await self.dao.bump_scenario_version(game.id)
+        await self.dao.commit()
+        return game_wide
 
 
 @dataclass

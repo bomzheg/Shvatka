@@ -1,4 +1,5 @@
 import copy
+import uuid
 from datetime import datetime
 
 import pytest
@@ -7,19 +8,31 @@ from adaptix import Retort
 from dishka import AsyncContainer
 
 from shvatka.core.games.dto import BonusSource
+from shvatka.core.games.editor_interactors import (
+    EditGameWideInteractor,
+    GameWideReaderInteractor,
+)
 from shvatka.core.games.interactors import CheckKeyInteractor
 from shvatka.core.games.results import resolve_bonus_levels
 from shvatka.core.interfaces.clients.file_storage import FileGateway
+from shvatka.core.levels.interactors import CreateLevelInteractor, EditLevelInteractor
 from shvatka.core.models import dto, enums
-from shvatka.core.models.dto import hints, scn
-from shvatka.core.services.game import get_game_package, upsert_game
+from shvatka.core.models.dto import action, hints, scn
+from shvatka.core.services.game import add_level, get_game_package, upsert_game
 from shvatka.core.services.game_stat import get_typed_keys
 from shvatka.core.services.key import KeyProcessor
 from shvatka.core.utils import exceptions
 from shvatka.core.utils.datetime_utils import tz_utc
 from shvatka.core.utils.key_checker_lock import KeyCheckerFactory
 from shvatka.core.views.game import InputContainer
-from shvatka.infrastructure.db.dao.complex.game import GamePackagerImpl, GameUpserterImpl
+from shvatka.infrastructure.db.dao.complex.game import (
+    FreeLevelCreatorImpl,
+    GameCreatorImpl,
+    GamePackagerImpl,
+    GameUpserterImpl,
+    GameWideEditorImpl,
+    LevelScenarioEditorImpl,
+)
 from shvatka.infrastructure.db.dao.complex.game_play import GamePlayerDaoImpl
 from shvatka.infrastructure.db.dao.complex.key_log import TypedKeyGetterImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
@@ -415,3 +428,110 @@ async def test_game_key_bonus_is_marked_and_tied_to_no_level(
     level_times = await check_dao.level_time.get_team_level_times(gryffindor, game)
     resolved = resolve_bonus_levels(level_times, bonuses)
     assert [b.level_number for b in resolved] == [0, None]
+
+
+def game_wide_of(keys: list[str], effects_id: str) -> scn.GameWideScenario:
+    return scn.GameWideScenario(
+        conditions=scn.GameConditions(
+            [
+                action.GameKeyEffectsCondition(
+                    keys=tuple(keys),
+                    effects=action.Effects(id=uuid.UUID(effects_id), bonus_minutes=2),
+                )
+            ]
+        )
+    )
+
+
+def level_with_condition(
+    level: scn.LevelScenario, condition: dict, retort: Retort, name_id: str | None = None
+) -> scn.LevelScenario:
+    raw = retort.dump(level)
+    raw["conditions"].append(condition)
+    if name_id is not None:
+        raw["id"] = name_id
+    return retort.load(raw, scn.LevelScenario)
+
+
+@pytest.mark.asyncio
+async def test_editor_reads_and_saves_game_keys(
+    game_with_game_keys: dto.FullGame,
+    author: dto.Player,
+    dao: HolderDao,
+    check_dao: HolderDao,
+):
+    identity = MockIdentityProvider(player=author)
+    reader = GameWideReaderInteractor(dao=GameWideEditorImpl(dao))
+    assert (await reader(game_with_game_keys.id, identity)).get_keys() == {GAME_KEY}
+
+    edit = EditGameWideInteractor(dao=GameWideEditorImpl(dao))
+    new = game_wide_of(["SHGAMENEW"], "019d16d6-95f5-7c85-bae6-7a1a84932b01")
+    await edit(game_with_game_keys.id, new, identity)
+
+    assert await check_dao.game.get_game_wide(game_with_game_keys.id) == new
+
+
+@pytest.mark.asyncio
+async def test_editor_refuses_a_game_key_of_a_level(
+    game_with_game_keys: dto.FullGame,
+    author: dto.Player,
+    dao: HolderDao,
+    check_dao: HolderDao,
+):
+    edit = EditGameWideInteractor(dao=GameWideEditorImpl(dao))
+    # SH123 is the win key of the first level
+    overlapping = game_wide_of(["SH123"], "019d16d6-95f5-7c85-bae6-7a1a84932b02")
+
+    with pytest.raises(exceptions.GameConditionsError):
+        await edit(game_with_game_keys.id, overlapping, MockIdentityProvider(player=author))
+
+    stored = await check_dao.game.get_game_wide(game_with_game_keys.id)
+    assert stored.get_keys() == {GAME_KEY}
+
+
+@pytest.mark.asyncio
+async def test_level_edit_refuses_a_game_key(
+    game_with_game_keys: dto.FullGame,
+    author: dto.Player,
+    dao: HolderDao,
+    retort: Retort,
+):
+    level = game_with_game_keys.levels[0]
+    edited = level_with_condition(
+        level.scenario,
+        {
+            "type": "EFFECTS_KEY",
+            "keys": [GAME_KEY],
+            "effects": {"id": "019d16d6-95f5-7c85-bae6-7a1a84932b03", "bonus_minutes": 1},
+        },
+        retort,
+    )
+    interactor = EditLevelInteractor(dao=LevelScenarioEditorImpl(dao))
+
+    with pytest.raises(exceptions.GameConditionsError):
+        await interactor(level.db_id, edited, MockIdentityProvider(player=author))
+
+
+@pytest.mark.asyncio
+async def test_adding_a_level_with_a_game_key_is_refused(
+    game_with_game_keys: dto.FullGame,
+    author: dto.Player,
+    dao: HolderDao,
+    retort: Retort,
+):
+    free_scn = level_with_condition(
+        game_with_game_keys.levels[0].scenario,
+        {
+            "type": "EFFECTS_KEY",
+            "keys": [GAME_KEY],
+            "effects": {"id": "019d16d6-95f5-7c85-bae6-7a1a84932b04", "bonus_minutes": 1},
+        },
+        retort,
+        name_id="free-with-game-key",
+    )
+    free = await CreateLevelInteractor(dao=FreeLevelCreatorImpl(dao))(
+        free_scn, MockIdentityProvider(player=author)
+    )
+
+    with pytest.raises(exceptions.GameConditionsError):
+        await add_level(game_with_game_keys, free, author, GameCreatorImpl(dao))

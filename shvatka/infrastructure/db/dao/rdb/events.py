@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from shvatka.core.games.dto import BonusEvent, BonusSource, Event
-from shvatka.core.models import dto
+from shvatka.core.models import dto, enums
 from shvatka.core.models.dto import action
 from shvatka.core.utils.datetime_utils import tz_utc
 from shvatka.infrastructure.db import models
@@ -100,6 +100,8 @@ class GameEventDao(BaseDAO[models.GameEvent]):
     @staticmethod
     def _resolve_source(event: models.GameEvent) -> BonusSource:
         if event.key is not None:
+            if event.key.type_ == enums.KeyType.game_bonus:
+                return BonusSource.game_key
             return BonusSource.key
         if event.timer is not None:
             return BonusSource.timer

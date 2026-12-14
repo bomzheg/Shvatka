@@ -9,9 +9,11 @@ from shvatka.core.games.dto import BonusEvent, BonusSource
 from shvatka.core.games.results import (
     BONUSES_TITLE,
     CHRONOLOGY_TITLE,
+    GAME_BONUS_TITLE,
     LABEL_COLUMN,
     LEVEL_DURATIONS_TITLE,
     LEVEL_TIMES_TITLE,
+    TOTAL_TITLE,
     build_results_table,
 )
 from shvatka.core.interfaces.printer import CellAddress, CellStyle, Table, TableBlock
@@ -94,6 +96,58 @@ def test_bonuses_become_a_block_of_their_own(game_stat: dto.GameStat) -> None:
     table = build_results_table(game_example, game_stat, bonuses={WINNER.id: [bonus]})
 
     assert BONUSES_TITLE in [block.caption for block in table.blocks]
+
+
+def _bonus(minutes: float, level_time_id: int, source: BonusSource, key: str) -> BonusEvent:
+    return BonusEvent(
+        at=GAME_START_EXAMPLE + timedelta(minutes=35),
+        effects=action.Effects(id=uuid4(), bonus_minutes=minutes),
+        source=source,
+        key=key,
+        level_time_id=level_time_id,
+    )
+
+
+def _column_of(table: Table, title: str) -> int:
+    (column,) = (a.column for a, c in table.fields.items() if c.value == title)
+    return column
+
+
+def _row_of(table: Table, team: dto.Team, after_row: int) -> int:
+    return min(
+        a.row
+        for a, c in table.fields.items()
+        if c.value == team.name and a.column == LABEL_COLUMN and a.row > after_row
+    )
+
+
+def test_game_bonus_gets_a_column_of_its_own(game_stat: dto.GameStat) -> None:
+    level_bonus = _bonus(5, WINNER.id * 100 + 1, BonusSource.key, "SHБОНУС")
+    game_bonus = _bonus(3, WINNER.id * 100 + 1, BonusSource.game_key, "SHGAME")
+
+    table = build_results_table(
+        game_example, game_stat, bonuses={WINNER.id: [level_bonus, game_bonus]}
+    )
+
+    game_column = _column_of(table, GAME_BONUS_TITLE)
+    total_column = _column_of(table, TOTAL_TITLE)
+    assert total_column == game_column + 1
+    (block,) = (b for b in table.blocks if b.caption == BONUSES_TITLE)
+    winner_row = _row_of(table, WINNER, after_row=block.first_row)
+    level_column = game_column - len(game_example.levels) + 1
+    assert table.fields[CellAddress(row=winner_row, column=level_column)].value == 5
+    assert table.fields[CellAddress(row=winner_row, column=game_column)].value == 3
+    assert table.fields[CellAddress(row=winner_row, column=total_column)].value == 8
+    second_row = _row_of(table, SECOND, after_row=block.first_row)
+    assert table.fields[CellAddress(row=second_row, column=game_column)].value is None
+
+
+def test_no_game_bonus_column_without_game_bonuses(game_stat: dto.GameStat) -> None:
+    level_bonus = _bonus(5, WINNER.id * 100 + 1, BonusSource.key, "SHБОНУС")
+
+    table = build_results_table(game_example, game_stat, bonuses={WINNER.id: [level_bonus]})
+
+    assert GAME_BONUS_TITLE not in [c.value for c in table.fields.values()]
 
 
 def test_of_unfinished_game(game_stat: dto.GameStat) -> None:

@@ -19,6 +19,8 @@ class Event:
 
 class BonusSource(enum.StrEnum):
     key = enum.auto()
+    game_key = enum.auto()
+    """a bonus key of the whole game (SHEP-0020): tied to no level"""
     timer = enum.auto()
     unknown = enum.auto()
 
@@ -41,6 +43,10 @@ class BonusEvent:
             level_time_id=self.level_time_id,
             level_number=level_number,
         )
+
+    @property
+    def is_game_wide(self) -> bool:
+        return self.source == BonusSource.game_key
 
     @property
     def minutes(self) -> float:

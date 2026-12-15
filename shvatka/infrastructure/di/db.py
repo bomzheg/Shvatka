@@ -18,14 +18,18 @@ from shvatka.core.interfaces.dal.complex import (
 )
 from shvatka.core.interfaces.dal.game import GameCreator, GameUpserter
 from shvatka.core.interfaces.dal.game_play import GamePlayerDao, GamePreparer
-from shvatka.core.interfaces.dal.level import LevelCorrectUnlinker, LevelDeleter
 from shvatka.core.interfaces.dal.level_testing import LevelTestingDao
 from shvatka.core.interfaces.dal.level_times import GameStarter
 from shvatka.core.interfaces.dal.organizer import OrgAdder, OrgByPlayerGetter
 from shvatka.core.interfaces.dal.player import PlayerPromoter, PlayerTeamChecker, TeamLeaver
 from shvatka.core.interfaces.dal.team import TeamCreator
 from shvatka.core.interfaces.dal.waiver import GameWaiversGetter, WaiverApprover, WaiverGetter
-from shvatka.core.levels.adapters import FreeLevelCreator, LevelScenarioEditor
+from shvatka.core.levels.adapters import (
+    FreeLevelCreator,
+    GameLevelDeleter,
+    GameLevelUnlinker,
+    LevelScenarioEditor,
+)
 from shvatka.core.notifications.adapters import (
     ExpiredPushSubscriptionDisabler,
     NotificationMarker,
@@ -219,8 +223,8 @@ class ComplexDaoProvider(Provider):
 
     scope = Scope.REQUEST
 
-    level_deleter = provide(LevelDeleterImpl, provides=LevelDeleter)
-    level_unlinker = provide(LevelCorrectUnlinkerImpl, provides=LevelCorrectUnlinker)
+    level_deleter = provide(LevelDeleterImpl, provides=GameLevelDeleter)
+    level_unlinker = provide(LevelCorrectUnlinkerImpl, provides=GameLevelUnlinker)
     free_level_creator = provide(FreeLevelCreatorImpl, provides=FreeLevelCreator)
     level_scenario_editor = provide(LevelScenarioEditorImpl, provides=LevelScenarioEditor)
     game_draft_editor = provide(GameDraftEditorImpl, provides=GameDraftEditor)

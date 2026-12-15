@@ -374,10 +374,10 @@ overrides) lives in `pyproject.toml`.
   `properties.errors`.
 - **A change to a game is checked on the whole game.** Rules across levels
   (unique level ids, a route's `next_level` exists, game keys not in levels)
-  live in `GameScenario.__post_init__`. An interactor that changes a level of a
-  game or its game keys builds the game as it will be with
-  `check_game_scenario(...)` instead of calling one check by itself, so a new
-  rule is written once and every edit meets it. SHEP-0020.
+  live in `GameScenario.__post_init__`. Code that changes, adds, unlinks or
+  deletes a level of a game, or changes its game keys, builds the game as it
+  will be with `check_game_scenario(...)` instead of calling one check by
+  itself, so a new rule is written once and every edit meets it. SHEP-0020.
 - **Keys of a condition are an ordered tuple, never a set.** A `set[str]` dumps
   in hash order, which python randomises per process, so the author's order
   came back shuffled on every restart. Build them with `unique_keys(...)`

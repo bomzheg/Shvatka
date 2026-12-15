@@ -24,9 +24,13 @@ from shvatka.core.interfaces.dal.game import (
     GameFileUploader,
     GameUpserter,
 )
-from shvatka.core.interfaces.dal.level import LevelCorrectUnlinker, LevelDeleter
 from shvatka.core.interfaces.identity import IdentityProvider
-from shvatka.core.levels.adapters import FreeLevelCreator, LevelScenarioEditor
+from shvatka.core.levels.adapters import (
+    FreeLevelCreator,
+    GameLevelDeleter,
+    GameLevelUnlinker,
+    LevelScenarioEditor,
+)
 from shvatka.core.models import dto
 from shvatka.core.models.dto import hints, scn
 from shvatka.core.models.enums import GameStatus
@@ -250,8 +254,17 @@ class GameWideEditorImpl(FileLinkMixin, GameWideEditor):
 
 
 @dataclass
-class LevelDeleterImpl(LevelDeleter):
+class LevelDeleterImpl(GameLevelDeleter):
     dao: HolderDao
+
+    async def get_game_by_id(self, game_id: int) -> dto.Game:
+        return await self.dao.game.get_by_id(game_id)
+
+    async def get_game_levels(self, game: dto.Game) -> list[dto.Level]:
+        return await self.dao.level.get_game_levels(game)
+
+    async def get_game_wide(self, game_id: int) -> scn.GameWideScenario:
+        return await self.dao.game.get_game_wide(game_id)
 
     async def delete_level_files(self, level_id: int) -> None:
         await self.dao.level_file.delete_for_level(level_id)
@@ -267,8 +280,17 @@ class LevelDeleterImpl(LevelDeleter):
 
 
 @dataclass
-class LevelCorrectUnlinkerImpl(LevelCorrectUnlinker):
+class LevelCorrectUnlinkerImpl(GameLevelUnlinker):
     dao: HolderDao
+
+    async def get_game_by_id(self, game_id: int) -> dto.Game:
+        return await self.dao.game.get_by_id(game_id)
+
+    async def get_game_levels(self, game: dto.Game) -> list[dto.Level]:
+        return await self.dao.level.get_game_levels(game)
+
+    async def get_game_wide(self, game_id: int) -> scn.GameWideScenario:
+        return await self.dao.game.get_game_wide(game_id)
 
     async def unlink(self, level: dto.Level) -> None:
         await self.dao.level.unlink(level)

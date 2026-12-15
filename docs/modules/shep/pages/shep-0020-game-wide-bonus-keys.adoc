@@ -291,6 +291,9 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
   adding a free level to it (`add_level`). So besides the game keys, a level's
   route to a level the game doesn't have and a repeated level id are refused
   there too, with the same rules an uploaded scenario meets.
+  Unlinking a level from the game and deleting a level of a game check the
+  game without that level the same way, so a level another one routes to
+  can't leave the game.
 * Phase 2: the marker on `BonusEvent` is its source, `BonusSource.game_key`
   (`is_game_wide`), read from the `game_bonus` type of the key that caused the
   event. `resolve_bonus_levels` gives such a bonus no level, so it goes under

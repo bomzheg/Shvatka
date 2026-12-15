@@ -73,7 +73,7 @@ async def test_scenario_without_game_keys_keeps_them(
     resp = await put_scenario(client, cookies, game.id, scenario_with_game_keys())
     assert resp.status_code == 200, resp.text
 
-    # the web editor sends no game keys yet: it must not wipe them
+    # a client that knows nothing about game keys must not wipe them
     resp = await put_scenario(client, cookies, game.id, SNAKE_SCENARIO)
 
     assert resp.status_code == 200, resp.text
@@ -169,3 +169,60 @@ async def test_zip_carries_game_keys(
     assert imported.status_code == 200, imported.text
     stored = await check_dao.game.get_game_wide(game.id)
     assert stored.conditions.get_keys() == {"SHGAME"}
+
+
+@pytest.mark.asyncio
+async def test_author_reads_game_keys(
+    client: AsyncClient,
+    auth: AuthProperties,
+    author: dto.Player,
+    dao: HolderDao,
+):
+    game = await new_game(author, dao)
+    cookies = auth_cookies(auth, author)
+    resp = await put_scenario(client, cookies, game.id, scenario_with_game_keys())
+    assert resp.status_code == 200, resp.text
+
+    resp = await client.get(f"/games/my/{game.id}/game_wide", cookies=cookies)
+
+    assert resp.status_code == 200, resp.text
+    (condition,) = resp.json()["conditions"]
+    assert condition["type"] == "EFFECTS_KEY"
+    assert condition["keys"] == ["SHGAME"]
+    assert condition["effects"]["id"] == GAME_CONDITIONS[0]["effects"]["id"]
+    assert condition["effects"]["bonus_minutes"] == 2
+
+
+@pytest.mark.asyncio
+async def test_game_without_game_keys_reads_empty(
+    client: AsyncClient,
+    auth: AuthProperties,
+    author: dto.Player,
+    dao: HolderDao,
+):
+    game = await new_game(author, dao)
+
+    resp = await client.get(f"/games/my/{game.id}/game_wide", cookies=auth_cookies(auth, author))
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["conditions"] == []
+
+
+@pytest.mark.asyncio
+async def test_another_player_cant_read_game_keys(
+    client: AsyncClient,
+    auth: AuthProperties,
+    author: dto.Player,
+    harry: dto.Player,
+    dao: HolderDao,
+):
+    game = await new_game(author, dao)
+    resp = await put_scenario(
+        client, auth_cookies(auth, author), game.id, scenario_with_game_keys()
+    )
+    assert resp.status_code == 200, resp.text
+
+    resp = await client.get(f"/games/my/{game.id}/game_wide", cookies=auth_cookies(auth, harry))
+
+    assert resp.status_code != 200
+    assert "SHGAME" not in resp.text

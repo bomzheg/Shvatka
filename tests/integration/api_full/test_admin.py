@@ -647,6 +647,48 @@ async def test_merge_forbidden_for_non_superuser(
 
 
 @pytest.mark.asyncio
+async def test_admin_reads_game_keys_of_completed_game(
+    client: AsyncClient,
+    admin_token: Token,
+    game: dto.FullGame,
+    dao: HolderDao,
+):
+    await complete_game(game, dao)
+
+    resp = await client.get(f"/admin/games/{game.id}/game_wide", cookies=auth_cookies(admin_token))
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["conditions"] == []
+
+
+@pytest.mark.asyncio
+async def test_admin_cant_read_game_keys_of_game_not_completed(
+    client: AsyncClient,
+    admin_token: Token,
+    game: dto.FullGame,
+):
+    resp = await client.get(f"/admin/games/{game.id}/game_wide", cookies=auth_cookies(admin_token))
+
+    assert resp.status_code != 200
+
+
+@pytest.mark.asyncio
+async def test_admin_game_keys_forbidden_for_non_superuser(
+    client: AsyncClient,
+    hermione_token: Token,
+    game: dto.FullGame,
+    dao: HolderDao,
+):
+    await complete_game(game, dao)
+
+    resp = await client.get(
+        f"/admin/games/{game.id}/game_wide", cookies=auth_cookies(hermione_token)
+    )
+
+    assert resp.status_code == 403, resp.text
+
+
+@pytest.mark.asyncio
 async def test_admin_edit_completed_game_scenario(
     client: AsyncClient,
     admin_token: Token,

@@ -10,11 +10,11 @@ from dishka import AsyncContainer, FromDishka
 from dishka.integrations.aiogram import CONTAINER_NAME
 from dishka.integrations.aiogram_dialog import inject
 
-from shvatka.core.interfaces.dal.level import LevelCorrectUnlinker, LevelDeleter
 from shvatka.core.interfaces.dal.level_testing import LevelTestingDao
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.interfaces.nursery import Nursery
 from shvatka.core.interfaces.scheduler import LevelTestScheduler
+from shvatka.core.levels.adapters import GameLevelDeleter, GameLevelUnlinker
 from shvatka.core.models import dto
 from shvatka.core.services.level import delete_level, get_by_id, unlink_level
 from shvatka.core.services.level_testing import check_level_testing_key, start_level_test
@@ -114,7 +114,7 @@ async def unlink_level_handler(
     manager: DialogManager,
     identity: FromDishka[IdentityProvider],
     dao: FromDishka[HolderDao],
-    unlinker: FromDishka[LevelCorrectUnlinker],
+    unlinker: FromDishka[GameLevelUnlinker],
 ):
     data: dict[str, Any] = manager.start_data  # type: ignore[assignment]
     level_id = data["level_id"]
@@ -130,7 +130,7 @@ async def delete_level_handler(
     button: Button,
     manager: DialogManager,
     dao: FromDishka[HolderDao],
-    level_deleter: FromDishka[LevelDeleter],
+    level_deleter: FromDishka[GameLevelDeleter],
     identity: FromDishka[IdentityProvider],
 ) -> None:
     data: dict[str, Any] = manager.start_data  # type: ignore[assignment]

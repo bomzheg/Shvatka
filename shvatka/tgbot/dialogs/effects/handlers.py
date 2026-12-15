@@ -49,6 +49,8 @@ async def effects_on_start(start_data: dict, manager: DialogManager):
     manager.dialog_data["hints"] = hints_
     manager.dialog_data["level_id"] = level_id
     manager.dialog_data["game_id"] = game_id
+    # effects of a game key can't move a team to another level (SHEP-0020)
+    manager.dialog_data["with_navigation"] = start_data.get("with_navigation", True)
 
 
 @inject

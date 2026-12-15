@@ -271,6 +271,7 @@ PREVIEW_EFFECTS_DATA = {
     "hints": PREVIEW_ROUTED_EFFECTS.hints_,
     "level_id": "Pinky Pie",
     "game_id": 1,
+    "with_navigation": True,
 }
 
 PREVIEW_LEVEL = dto.Level(

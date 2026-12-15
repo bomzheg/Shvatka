@@ -1,5 +1,8 @@
+from collections.abc import Sequence
+
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.models import dto
+from shvatka.core.models.dto import scn
 from shvatka.core.models.enums.game_status import (
     ADMIN_MANAGEABLE_STATUSES,
     PLAYED_STATUSES,
@@ -13,6 +16,19 @@ from shvatka.core.utils.exceptions import (
     GameStatusError,
     NotAuthorizedForEdit,
 )
+
+
+def check_game_scenario(
+    game: dto.Game,
+    levels: Sequence[scn.LevelScenario],
+    game_wide: scn.GameWideScenario,
+) -> scn.GameScenario:
+    return scn.GameScenario(
+        name=game.name,
+        levels=list(levels),
+        __model_version__=1,
+        game_wide=game_wide,
+    )
 
 
 def check_can_read(game: dto.Game, player: dto.Player):

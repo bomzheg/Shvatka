@@ -435,6 +435,7 @@ async def on_start_effects_condition_edit(
     manager.dialog_data["keys"] = start_data.get("keys", [])
     manager.dialog_data["level_id"] = start_data["level_id"]
     manager.dialog_data["game_id"] = start_data.get("game_id")
+    manager.dialog_data["with_navigation"] = start_data.get("with_navigation", True)
 
 
 @inject
@@ -487,6 +488,7 @@ async def start_effects(
             "level_id": manager.dialog_data.get("level_id", None),
             "game_id": manager.dialog_data.get("game_id", None),
         }
+    data["with_navigation"] = manager.dialog_data.get("with_navigation", True)
     await manager.start(state=states.EffectsSG.menu, data=data)
 
 

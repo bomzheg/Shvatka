@@ -4,7 +4,12 @@ from dishka import AnyOf, Provider, Scope, provide
 from redis.asyncio.client import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from shvatka.core.games.adapters import GameDraftEditor, MyGamesReader, ReleasePostWriter
+from shvatka.core.games.adapters import (
+    GameDraftEditor,
+    GameWideEditor,
+    MyGamesReader,
+    ReleasePostWriter,
+)
 from shvatka.core.interfaces.dal.complex import (
     GamePackager,
     GameStatDao,
@@ -42,6 +47,7 @@ from shvatka.infrastructure.db.dao.complex.game import (
     GameDraftEditorImpl,
     GamePackagerImpl,
     GameUpserterImpl,
+    GameWideEditorImpl,
     LevelCorrectUnlinkerImpl,
     LevelDeleterImpl,
     LevelScenarioEditorImpl,
@@ -222,6 +228,7 @@ class ComplexDaoProvider(Provider):
     waiver_approver = provide(WaiverApproverImpl, provides=WaiverApprover)
     game_upserter = provide(GameUpserterImpl, provides=GameUpserter)
     game_creator = provide(GameCreatorImpl, provides=GameCreator)
+    game_wide_editor = provide(GameWideEditorImpl, provides=GameWideEditor)
     game_packager = provide(GamePackagerImpl, provides=GamePackager)
     game_preparer = provide(GamePreparerImpl, provides=GamePreparer)
     game_starter = provide(GameStarterImpl, provides=GameStarter)

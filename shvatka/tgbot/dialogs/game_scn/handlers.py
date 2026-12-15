@@ -2,18 +2,24 @@ import logging
 import typing
 from typing import Any, BinaryIO
 
+from adaptix import Retort
 from aiogram import Bot
 from aiogram.types import CallbackQuery, Message
 from aiogram.utils.text_decorations import html_decoration as hd
-from aiogram_dialog import DialogManager
+from aiogram_dialog import Data, DialogManager, SubManager
 from aiogram_dialog.widgets.kbd import Button, ManagedMultiselect
 from dishka import FromDishka
 from dishka.integrations.aiogram_dialog import inject
 
-from shvatka.core.games.editor_interactors import ImportGameZipInteractor
+from shvatka.core.games.editor_interactors import (
+    EditGameWideInteractor,
+    GameWideReaderInteractor,
+    ImportGameZipInteractor,
+)
 from shvatka.core.interfaces.dal.game import GameCreator
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.models import enums
+from shvatka.core.models.dto import action, scn
 from shvatka.core.services.achievement import add_achievement
 from shvatka.core.services.game import (
     add_level,
@@ -141,3 +147,109 @@ async def add_level_handler(
     level = await get_by_id(int(item_id), author=author, dao=dao.level)
     await add_level(game=game, level=level, author=author, dao=game_creator)
     await manager.switch_to(state=states.GameEditSG.current_levels)
+
+
+async def start_game_wide_keys(c: CallbackQuery, button: Button, manager: DialogManager):
+    data: dict[str, Any] = manager.start_data  # type: ignore[assignment]
+    await manager.start(states.GameWideKeysSG.menu, data={"game_id": data["game_id"]})
+
+
+@inject
+async def on_start_game_wide_keys(
+    start_data: dict[str, Any],
+    manager: DialogManager,
+    identity: FromDishka[IdentityProvider],
+    reader: FromDishka[GameWideReaderInteractor],
+    retort: FromDishka[Retort],
+):
+    game_wide = await reader(start_data["game_id"], identity)
+    manager.dialog_data["game_id"] = start_data["game_id"]
+    manager.dialog_data["conditions"] = retort.dump(
+        list(game_wide.conditions), list[action.GameKeyEffectsCondition]
+    )
+
+
+def _key_effects_data(manager: DialogManager) -> dict[str, Any]:
+    # a key of the whole game moves no team anywhere (SHEP-0020)
+    return {"level_id": None, "game_id": manager.dialog_data["game_id"], "with_navigation": False}
+
+
+async def start_add_game_wide_key(c: CallbackQuery, button: Button, manager: DialogManager):
+    await manager.start(state=states.KeyEffectsSG.menu, data=_key_effects_data(manager))
+
+
+@inject
+async def edit_game_wide_key(
+    c: CallbackQuery, widget: Any, manager: DialogManager, retort: FromDishka[Retort]
+):
+    assert isinstance(manager, SubManager)
+    conditions = retort.load(
+        manager.dialog_data["conditions"], list[action.GameKeyEffectsCondition]
+    )
+    number = int(manager.item_id)
+    edited = conditions[number]
+    await manager.start(
+        state=states.KeyEffectsSG.menu,
+        data={
+            **_key_effects_data(manager),
+            "edited_effects_condition": number,
+            "keys": retort.dump(edited.keys, list[str]),
+            "effects": retort.dump(edited.effects),
+        },
+    )
+
+
+@inject
+async def delete_game_wide_key(
+    c: CallbackQuery, widget: Any, manager: DialogManager, retort: FromDishka[Retort]
+):
+    assert isinstance(manager, SubManager)
+    conditions = retort.load(
+        manager.dialog_data["conditions"], list[action.GameKeyEffectsCondition]
+    )
+    conditions.pop(int(manager.item_id))
+    manager.dialog_data["conditions"] = retort.dump(
+        conditions, list[action.GameKeyEffectsCondition]
+    )
+
+
+@inject
+async def process_game_wide_key_result(
+    start_data: Data, result: Any, manager: DialogManager, retort: FromDishka[Retort]
+):
+    if not result:
+        return
+    conditions = retort.load(
+        manager.dialog_data["conditions"], list[action.GameKeyEffectsCondition]
+    )
+    edited = start_data.get("edited_effects_condition") if isinstance(start_data, dict) else None
+    if result.get("__deleted__", False):
+        if edited is not None:
+            conditions.pop(int(edited))
+    elif (condition := result.get("effects_condition")) is not None:
+        game_key = action.GameKeyEffectsCondition(keys=condition.keys, effects=condition.effects)
+        if edited is not None:
+            conditions[int(edited)] = game_key
+        else:
+            conditions.append(game_key)
+    manager.dialog_data["conditions"] = retort.dump(
+        conditions, list[action.GameKeyEffectsCondition]
+    )
+
+
+@inject
+async def save_game_wide_keys(
+    c: CallbackQuery,
+    button: Button,
+    manager: DialogManager,
+    identity: FromDishka[IdentityProvider],
+    edit_game_wide: FromDishka[EditGameWideInteractor],
+    retort: FromDishka[Retort],
+):
+    conditions = retort.load(
+        manager.dialog_data["conditions"], list[action.GameKeyEffectsCondition]
+    )
+    game_wide = scn.GameWideScenario(conditions=scn.GameConditions(conditions))
+    await edit_game_wide(manager.dialog_data["game_id"], game_wide, identity)
+    await c.answer(text="Бонусные ключи игры сохранены")
+    await manager.done()

@@ -19,14 +19,17 @@ from shvatka.core.interfaces.dal.game import (
     GameReleaseSaver,
     GameRenamer,
     GameStartPlanner,
+    GameWideWriter,
 )
 from shvatka.core.interfaces.dal.game_draft import (
     GameDraftDeleter,
     GameDraftGetter,
     GameDraftSaver,
     GameDraftTimestampsGetter,
+    ScenarioVersionBumper,
     ScenarioVersionGetter,
 )
+from shvatka.core.interfaces.dal.level import GameLevelsGetter
 from shvatka.core.interfaces.dal.level_times import LevelByTeamGetter
 from shvatka.core.interfaces.dal.player import PlayerByUserGetter
 from shvatka.core.interfaces.dal.waiver import WaiverChecker
@@ -36,6 +39,17 @@ from shvatka.core.models.enums import GameStatus
 
 
 class GameKeysReader(TypedKeyGetter, GameByIdGetter, PlayerByUserGetter, Protocol):
+    pass
+
+
+class GameWideEditor(
+    Committer,
+    GameByIdGetter,
+    GameLevelsGetter,
+    GameWideWriter,
+    ScenarioVersionBumper,
+    Protocol,
+):
     pass
 
 

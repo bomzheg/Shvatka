@@ -10,6 +10,7 @@ from shvatka.core.interfaces.dal.game import (
     GameAuthorsFinder,
     GameByIdGetter,
     GameCreator,
+    GameLevelLinker,
     GameNameChecker,
     GameRenamer,
     GameStartPlanner,
@@ -17,7 +18,6 @@ from shvatka.core.interfaces.dal.game import (
     PreviewGameByIdGetter,
     WaiverStarter,
 )
-from shvatka.core.interfaces.dal.level import LevelLinker
 from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.interfaces.scheduler import Scheduler
 from shvatka.core.models import dto
@@ -29,6 +29,7 @@ from shvatka.core.rules.game import (
     check_can_view_scenario,
     check_game_editable,
     check_game_name,
+    check_game_scenario,
 )
 from shvatka.core.rules.level import (
     check_can_link_to_game,
@@ -144,13 +145,18 @@ async def get_completed_games(dao: CompletedGameFinder) -> list[dto.Game]:
     return await dao.get_completed_games()
 
 
-async def add_level(game: dto.Game, level: dto.Level, author: dto.Player, dao: LevelLinker):
+async def add_level(game: dto.Game, level: dto.Level, author: dto.Player, dao: GameLevelLinker):
     check_allow_be_author(author)
     check_can_read(game=game, player=author)
     check_game_editable(game=game)
     check_is_level_author(level=level, player=author)
-    check_can_link_to_game(
-        game=game, level=level, game_levels=await dao.get_game_levels(game), author=author
+    game_levels = await dao.get_game_levels(game)
+    check_can_link_to_game(game=game, level=level, game_levels=game_levels, author=author)
+    # the game is checked as a whole, with the new level in it
+    check_game_scenario(
+        game,
+        [game_level.scenario for game_level in game_levels] + [level.scenario],
+        await dao.get_game_wide(game.id),
     )
     linked = await dao.link_to_game(level=level, game=game)
     await sync_files_for_level(linked, dao)

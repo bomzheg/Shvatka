@@ -230,7 +230,7 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
 
 | 3
 | Bot editor: "game keys" screen in the scenario editor.
-| ⏳ not started
+| ✅ done
 
 | 4
 | Web editor (`shvatka-ui`): "game keys" screen, API endpoints for it.
@@ -278,9 +278,19 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
 * Phase 1: the game conditions are not part of `FullGame`. `KeyProcessor` reads
   them only after the level calls a key wrong, so a correct level key costs no
   extra query.
-* Until phase 3, a single level edited in the bot is not checked against the
-  game keys. The checking order keeps that harmless: the level's key wins and
-  the game key with the same text never fires.
+* Phase 3: the "game keys" screen («🌐Бонусные ключи игры») sits in the game's
+  scenario editor, next to its levels. A key is added and edited with the same
+  effects-key dialogs as a level's; for a game key they hide «🚩Завершение
+  уровня» and «🔀Переход на уровень». The list is kept in the dialog and saved
+  as a whole by `EditGameWideInteractor`, which checks the game with it,
+  links its hint files to the game and bumps the scenario version (an open web
+  draft then sees the change); `GameWideReaderInteractor` reads it.
+* Phase 3: whatever changes the game in the bot editor checks the game as a
+  whole, by building its `GameScenario` as it will be (`check_game_scenario`):
+  saving the game keys, editing a level of the game (`EditLevelInteractor`) and
+  adding a free level to it (`add_level`). So besides the game keys, a level's
+  route to a level the game doesn't have and a repeated level id are refused
+  there too, with the same rules an uploaded scenario meets.
 * Phase 2: the marker on `BonusEvent` is its source, `BonusSource.game_key`
   (`is_game_wide`), read from the `game_bonus` type of the key that caused the
   event. `resolve_bonus_levels` gives such a bonus no level, so it goes under

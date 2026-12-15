@@ -35,7 +35,9 @@ from shvatka.core.games.editor_interactors import (
     ChangeGameStatusInteractor,
     CreateGameInteractor,
     DeleteGameFileInteractor,
+    EditGameWideInteractor,
     ExportGameZipInteractor,
+    GameWideReaderInteractor,
     ImportGameZipInteractor,
     MyGameInteractor,
     MyGamesInteractor,
@@ -348,6 +350,8 @@ class GameEditProvider(Provider):
         return dao.game
 
     rename_game = provide(RenameGameInteractor)
+    game_wide_reader = provide(GameWideReaderInteractor)
+    edit_game_wide = provide(EditGameWideInteractor)
 
     get_draft = provide(GetGameDraftInteractor)
     save_draft = provide(SaveGameDraftInteractor)

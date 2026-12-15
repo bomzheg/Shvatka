@@ -11,6 +11,7 @@ from shvatka.core.games.adapters import (
     GamePlayDao,
     GameReleaseEditor,
     GameReleaseReader,
+    GameWideEditor,
     MyGamesReader,
 )
 from shvatka.core.games.drafts import DraftWrite, GameDraft
@@ -208,6 +209,9 @@ class GameCreatorImpl(FileLinkMixin, GameCreator):
     async def get_game_levels(self, game: dto.Game) -> list[dto.Level]:
         return await self.dao.level.get_game_levels(game)
 
+    async def get_game_wide(self, game_id: int) -> scn.GameWideScenario:
+        return await self.dao.game.get_game_wide(game_id)
+
     async def commit(self) -> None:
         return await self.dao.commit()
 
@@ -216,6 +220,33 @@ class GameCreatorImpl(FileLinkMixin, GameCreator):
 
     async def bump_scenario_version(self, game_id: int) -> None:
         await self.dao.game.bump_scenario_version(game_id)
+
+
+@dataclass
+class GameWideEditorImpl(FileLinkMixin, GameWideEditor):
+    async def get_by_id(self, id_: int, author: dto.Player | None = None) -> dto.Game:
+        return await self.dao.game.get_by_id(id_, author)
+
+    async def get_full(self, id_: int) -> dto.FullGame:
+        return await self.dao.game.get_full(id_)
+
+    async def add_levels(self, game: dto.Game) -> dto.FullGame:
+        return await self.dao.game.add_levels(game)
+
+    async def get_game_levels(self, game: dto.Game) -> list[dto.Level]:
+        return await self.dao.level.get_game_levels(game)
+
+    async def get_game_wide(self, game_id: int) -> scn.GameWideScenario:
+        return await self.dao.game.get_game_wide(game_id)
+
+    async def set_game_wide(self, game_id: int, game_wide: scn.GameWideScenario) -> None:
+        await self.dao.game.set_game_wide(game_id, game_wide)
+
+    async def bump_scenario_version(self, game_id: int) -> None:
+        await self.dao.game.bump_scenario_version(game_id)
+
+    async def commit(self) -> None:
+        await self.dao.commit()
 
 
 @dataclass
@@ -580,8 +611,14 @@ class LevelScenarioEditorImpl(FileLinkMixin, LevelScenarioEditor):
     async def get_game_by_id(self, game_id: int) -> dto.Game:
         return await self.dao.game.get_by_id(game_id)
 
+    async def get_game_levels(self, game: dto.Game) -> list[dto.Level]:
+        return await self.dao.level.get_game_levels(game)
+
     async def update_scenario(self, level: dto.Level, scenario: scn.LevelScenario) -> dto.Level:
         return await self.dao.level.update_scenario(level, scenario)
+
+    async def get_game_wide(self, game_id: int) -> scn.GameWideScenario:
+        return await self.dao.game.get_game_wide(game_id)
 
     async def bump_scenario_version(self, game_id: int) -> None:
         await self.dao.game.bump_scenario_version(game_id)

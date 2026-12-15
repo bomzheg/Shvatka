@@ -13,6 +13,9 @@ from shvatka.infrastructure.db.dao.holder import HolderDao
 from shvatka.tgbot.views.commands import NEW_LEVEL_COMMAND
 
 
+# Flaky: now and then a click gets a different number of bot messages than the one
+# the test expects (seen on CI, never reproduced locally). If it fails, just restart
+# the tests before looking for a bug.
 @pytest.mark.asyncio
 async def test_write_level(
     author: dto.Player,

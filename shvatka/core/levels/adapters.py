@@ -8,6 +8,8 @@ from shvatka.core.interfaces.dal.level import (
     FreeLevelNameChecker,
     GameLevelsGetter,
     LevelByIdGetter,
+    LevelCorrectUnlinker,
+    LevelDeleter,
 )
 from shvatka.core.models import dto
 from shvatka.core.models.dto import scn
@@ -20,17 +22,26 @@ class FreeLevelCreator(Committer, LevelFilesSyncDao, FreeLevelNameChecker, Proto
         raise NotImplementedError
 
 
+class LevelsGameGetter(GameLevelsGetter, GameWideGetter, Protocol):
+    async def get_game_by_id(self, game_id: int) -> dto.Game:
+        raise NotImplementedError
+
+
 class LevelScenarioEditor(
     Committer,
     LevelFilesSyncDao,
     ScenarioVersionBumper,
     LevelByIdGetter,
-    GameLevelsGetter,
-    GameWideGetter,
+    LevelsGameGetter,
     Protocol,
 ):
-    async def get_game_by_id(self, game_id: int) -> dto.Game:
-        raise NotImplementedError
-
     async def update_scenario(self, level: dto.Level, scenario: scn.LevelScenario) -> dto.Level:
         raise NotImplementedError
+
+
+class GameLevelUnlinker(LevelCorrectUnlinker, LevelsGameGetter, Protocol):
+    pass
+
+
+class GameLevelDeleter(LevelDeleter, LevelsGameGetter, Protocol):
+    pass

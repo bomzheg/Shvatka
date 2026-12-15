@@ -611,6 +611,9 @@ class LevelScenarioEditorImpl(FileLinkMixin, LevelScenarioEditor):
     async def get_game_by_id(self, game_id: int) -> dto.Game:
         return await self.dao.game.get_by_id(game_id)
 
+    async def get_game_levels(self, game: dto.Game) -> list[dto.Level]:
+        return await self.dao.level.get_game_levels(game)
+
     async def update_scenario(self, level: dto.Level, scenario: scn.LevelScenario) -> dto.Level:
         return await self.dao.level.update_scenario(level, scenario)
 

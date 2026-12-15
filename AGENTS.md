@@ -372,6 +372,12 @@ overrides) lives in `pyproject.toml`.
   they can carry anything) and always raises `ScenarioErrors` with the domain
   ones, be there none, one or many. The api lists them in
   `properties.errors`.
+- **A change to a game is checked on the whole game.** Rules across levels
+  (unique level ids, a route's `next_level` exists, game keys not in levels)
+  live in `GameScenario.__post_init__`. An interactor that changes a level of a
+  game or its game keys builds the game as it will be with
+  `check_game_scenario(...)` instead of calling one check by itself, so a new
+  rule is written once and every edit meets it. SHEP-0020.
 - **Keys of a condition are an ordered tuple, never a set.** A `set[str]` dumps
   in hash order, which python randomises per process, so the author's order
   came back shuffled on every restart. Build them with `unique_keys(...)`

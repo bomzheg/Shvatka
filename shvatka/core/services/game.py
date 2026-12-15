@@ -29,6 +29,7 @@ from shvatka.core.rules.game import (
     check_can_view_scenario,
     check_game_editable,
     check_game_name,
+    check_game_scenario,
 )
 from shvatka.core.rules.level import (
     check_can_link_to_game,
@@ -149,11 +150,14 @@ async def add_level(game: dto.Game, level: dto.Level, author: dto.Player, dao: G
     check_can_read(game=game, player=author)
     check_game_editable(game=game)
     check_is_level_author(level=level, player=author)
-    check_can_link_to_game(
-        game=game, level=level, game_levels=await dao.get_game_levels(game), author=author
+    game_levels = await dao.get_game_levels(game)
+    check_can_link_to_game(game=game, level=level, game_levels=game_levels, author=author)
+    # the game is checked as a whole, with the new level in it
+    check_game_scenario(
+        game,
+        [game_level.scenario for game_level in game_levels] + [level.scenario],
+        await dao.get_game_wide(game.id),
     )
-    # a level joining the game mustn't take a key of the whole game (SHEP-0020)
-    scn.check_game_wide_not_in_levels([level.scenario], await dao.get_game_wide(game.id))
     linked = await dao.link_to_game(level=level, game=game)
     await sync_files_for_level(linked, dao)
     await dao.bump_scenario_version(game.id)

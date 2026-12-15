@@ -29,7 +29,8 @@ class GameScenario:
             counts = Counter(level.id for level in self.levels)
             duplicates = [id_ for id_, count in counts.items() if count > 1]
             raise exceptions.GameError(
-                f"Level ids must be unique in a game, but {duplicates} are repeated"
+                text=f"Level ids must be unique in a game, but {duplicates} are repeated",
+                notify_user=f"id уровней в игре должны быть уникальны, а повторяются {duplicates}",
             )
         for level in self.levels:
             for effect in level.get_effects():
@@ -37,10 +38,12 @@ class GameScenario:
                     continue
                 if effect.next_level not in levels_ids:
                     raise exceptions.GameError(
-                        f"Level {level.id} contains condition "
+                        text=f"Level {level.id} contains condition "
                         f"with next level {effect.next_level}, "
                         f"but there is not any level with such id. "
-                        f"Existed levels is {levels_ids}"
+                        f"Existed levels is {levels_ids}",
+                        notify_user=f"Уровень {level.id} ведёт на уровень "
+                        f"{effect.next_level}, которого нет в игре",
                     )
         check_game_wide_not_in_levels(self.levels, self.game_wide)
 

@@ -21,7 +21,7 @@ async def get_effects(dialog_manager: DialogManager, retort: FromDishka[Retort],
         "hints": hints_,
         "level_id": dialog_manager.dialog_data.get("level_id", None),
         "game_id": dialog_manager.dialog_data.get("game_id", None),
-        "no_navigation": dialog_manager.dialog_data.get("no_navigation", False),
+        "with_navigation": dialog_manager.dialog_data.get("with_navigation", True),
     }
 
 

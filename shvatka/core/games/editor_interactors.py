@@ -30,7 +30,11 @@ from shvatka.core.interfaces.scheduler import Scheduler
 from shvatka.core.models import dto, enums
 from shvatka.core.models.dto import hints, scn
 from shvatka.core.players.player import check_allow_be_author
-from shvatka.core.rules.game import check_can_add_file, check_game_editable
+from shvatka.core.rules.game import (
+    check_can_add_file,
+    check_game_editable,
+    check_game_scenario,
+)
 from shvatka.core.season.services import LinkedSlotSync
 from shvatka.core.services.game import (
     cancel_planed_start,
@@ -141,7 +145,7 @@ class EditGameWideInteractor:
         game = await self.dao.get_by_id(id_=game_id, author=author)
         check_game_editable(game)
         levels = await self.dao.get_game_levels(game)
-        scn.check_game_wide_not_in_levels([level.scenario for level in levels], game_wide)
+        check_game_scenario(game, [level.scenario for level in levels], game_wide)
         await self.dao.set_game_wide(game.id, game_wide)
         if guids := game_wide.get_guids():
             await self.dao.add_game_files(game.id, await self.dao.get_ids_by_guids(guids))

@@ -513,6 +513,34 @@ async def test_level_edit_refuses_a_game_key(
 
 
 @pytest.mark.asyncio
+async def test_level_edit_refuses_a_route_to_a_missing_level(
+    game_with_game_keys: dto.FullGame,
+    author: dto.Player,
+    dao: HolderDao,
+    retort: Retort,
+):
+    level = game_with_game_keys.levels[0]
+    edited = level_with_condition(
+        level.scenario,
+        {
+            "type": "EFFECTS_KEY",
+            "keys": ["SHTONOWHERE"],
+            "effects": {
+                "id": "019d16d6-95f5-7c85-bae6-7a1a84932b05",
+                "level_up": True,
+                "next_level": "no-such-level",
+            },
+        },
+        retort,
+    )
+    interactor = EditLevelInteractor(dao=LevelScenarioEditorImpl(dao))
+
+    with pytest.raises(exceptions.GameError) as error:
+        await interactor(level.db_id, edited, MockIdentityProvider(player=author))
+    assert "no-such-level" in error.value.notify_user
+
+
+@pytest.mark.asyncio
 async def test_adding_a_level_with_a_game_key_is_refused(
     game_with_game_keys: dto.FullGame,
     author: dto.Player,

@@ -171,7 +171,7 @@ async def on_start_game_wide_keys(
 
 def _key_effects_data(manager: DialogManager) -> dict[str, Any]:
     # a key of the whole game moves no team anywhere (SHEP-0020)
-    return {"level_id": None, "game_id": manager.dialog_data["game_id"], "no_navigation": True}
+    return {"level_id": None, "game_id": manager.dialog_data["game_id"], "with_navigation": False}
 
 
 async def start_add_game_wide_key(c: CallbackQuery, button: Button, manager: DialogManager):

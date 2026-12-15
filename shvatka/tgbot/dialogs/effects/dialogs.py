@@ -65,13 +65,13 @@ effects = Dialog(
             Jinja("🚩Завершение уровня"),
             id="level_up",
             on_click=process_level_up_change,
-            when=~F["no_navigation"],
+            when=F["with_navigation"],
         ),
         SwitchTo(
             Jinja("🔀Переход на уровень"),
             id="to_routed",
             state=states.EffectsSG.routed_level_up,
-            when=F["level_up"] & F["game_id"] & ~F["no_navigation"],
+            when=F["level_up"] & F["game_id"] & F["with_navigation"],
         ),
         Button(
             Jinja("✅Сохранить"),

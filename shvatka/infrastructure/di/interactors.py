@@ -21,7 +21,6 @@ from shvatka.core.games.adapters import (
 from shvatka.core.games.admin_interactors import (
     AdminChangeGameStatusInteractor,
     AdminGamesListInteractor,
-    AdminGameWideReaderInteractor,
     AdminResendCurrentLevelInteractor,
     AdminUpdateGameScenarioInteractor,
     AdminUploadGameFileInteractor,
@@ -627,7 +626,6 @@ class AdminProvider(Provider):
         return AdminSearchPlayersInteractor(dao=dao.player)
 
     admin_update_scenario = provide(AdminUpdateGameScenarioInteractor)
-    admin_game_wide_reader = provide(AdminGameWideReaderInteractor)
     admin_upload_file = provide(AdminUploadGameFileInteractor)
 
     file_garbage_collector_dao = provide(

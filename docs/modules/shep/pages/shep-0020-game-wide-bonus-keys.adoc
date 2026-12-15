@@ -307,11 +307,11 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
 * Phase 4: the web editor saves the game keys inside the scenario document,
   under `game_wide`, as zip and YAML already carry them. So they are saved
   with the levels in one request, checked with the whole game, and kept in
-  the draft (SHEP-0016) with the rest of the form. The api only adds a way to
-  read them: `GET /games/my/{id}/game_wide` for the author
-  (`GameWideReaderInteractor`) and `GET /admin/games/{id}/game_wide` for a
-  superuser editing a completed game (`AdminGameWideReaderInteractor`). Both
-  return the `game_wide` object as the scenario holds it.
+  the draft (SHEP-0016) with the rest of the form. There is no endpoint of
+  their own: every game the api answers with (`FullGame`: the editor's game,
+  the game card, a saved or imported scenario, the admin edit) carries them as
+  `game_wide`, next to its levels and visible to whoever sees those, so the
+  scenario preview and the "keys and timers" view show them too.
 
 == Open questions
 

@@ -24,7 +24,6 @@ from shvatka.core.games.editor_interactors import (
     ChangeGameStatusInteractor,
     CreateGameInteractor,
     ExportGameZipInteractor,
-    GameWideReaderInteractor,
     ImportGameZipInteractor,
     MyGameInteractor,
     MyGamesInteractor,
@@ -93,7 +92,9 @@ async def get_my_game(
 ) -> responses.FullGame:
     game = await interactor(game_id=id_, identity=identity)
     files = await get_file_metas(game, identity, game_packager)
-    return responses.FullGame.from_core(retort, game, files)
+    return responses.FullGame.from_core(
+        retort, game, files, await game_packager.get_game_wide(game.id)
+    )
 
 
 @inject
@@ -134,21 +135,9 @@ async def change_my_game_scenario(
 ) -> responses.FullGame:
     game = await interactor(game_id=id_, raw_scn=scenario, identity=identity)
     files = await get_file_metas(game, identity, game_packager)
-    return responses.FullGame.from_core(retort, game, files)
-
-
-@inject
-async def get_my_game_wide(
-    identity: FromDishka[ApiIdentityProvider],
-    interactor: FromDishka[GameWideReaderInteractor],
-    retort: FromDishka[Retort],
-    id_: Annotated[int, Path(alias="id")],
-) -> dict[str, Any]:
-    """The bonus keys of the whole game (SHEP-0020), as the scenario's `game_wide` key.
-
-    They are saved with the scenario, under the same key.
-    """
-    return retort.dump(await interactor(game_id=id_, identity=identity))
+    return responses.FullGame.from_core(
+        retort, game, files, await game_packager.get_game_wide(game.id)
+    )
 
 
 @inject
@@ -173,7 +162,9 @@ async def import_my_game_zip(
         zip_file=BytesIO(await file.read()), identity=identity, overwrite=overwrite
     )
     files = await get_file_metas(game, identity, game_packager)
-    return responses.FullGame.from_core(retort, game, files)
+    return responses.FullGame.from_core(
+        retort, game, files, await game_packager.get_game_wide(game.id)
+    )
 
 
 @inject
@@ -250,7 +241,9 @@ async def get_game_card(
 ):
     game = await get_full_game(id_, identity, dao.game)
     files = await get_file_metas(game, identity, game_packager)
-    return responses.FullGame.from_core(retort, game, files)
+    return responses.FullGame.from_core(
+        retort, game, files, await game_packager.get_game_wide(game.id)
+    )
 
 
 @inject
@@ -503,7 +496,6 @@ def setup() -> APIRouter:
     games_router.add_api_route("/my/zip", import_my_game_zip, methods=["POST"])
     games_router.add_api_route("/my/{id}/scenario", change_my_game_scenario, methods=["PUT"])
     games_router.add_api_route("/my/{id}/scenario/zip", export_my_game_zip, methods=["GET"])
-    games_router.add_api_route("/my/{id}/game_wide", get_my_game_wide, methods=["GET"])
     games_router.add_api_route("/my/{id}/start_at", change_my_game_start_at, methods=["PUT"])
     games_router.add_api_route("/my/{id}/status", change_my_game_status, methods=["PUT"])
     games_router.add_api_route("/my/{id}/keys/print", export_game_keys_to_print, methods=["GET"])

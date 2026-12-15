@@ -9,7 +9,6 @@ from shvatka.core.games.adapters import (
     AdminGameScenarioEditor,
     AdminGameStatusChanger,
     AdminLevelResender,
-    GameWideEditor,
 )
 from shvatka.core.interfaces.clients.file_storage import FileStorage
 from shvatka.core.interfaces.current_game import CurrentGameProvider
@@ -46,19 +45,6 @@ from shvatka.core.views.game import (
 )
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class AdminGameWideReaderInteractor:
-    dao: GameWideEditor
-
-    async def __call__(self, game_id: int, identity: IdentityProvider) -> scn.GameWideScenario:
-        await identity.get_superuser()
-        game = await self.dao.get_by_id(id_=game_id)
-        # the admin edits only completed games, as AdminUpdateGameScenarioInteractor does
-        if not game.is_complete():
-            raise GameNotFound(game=game)
-        return await self.dao.get_game_wide(game.id)
 
 
 @dataclass

@@ -23,7 +23,7 @@ from shvatka.core.games.dto import (
     PassedLevels,
 )
 from shvatka.core.models import dto, enums
-from shvatka.core.models.dto import action, hints
+from shvatka.core.models.dto import action, hints, scn
 from shvatka.core.models.enums import GameStatus
 
 
@@ -69,18 +69,28 @@ class FullGame:
     start_at: datetime | None
     levels: list[Level] = field(default_factory=list)
     files: list[GameFile] = field(default_factory=list)
+    game_wide: dict[str, typing.Any] = field(default_factory=dict)
+    """The game keys (SHEP-0020), as the scenario's `game_wide` key holds them."""
 
     @overload
     @classmethod
     def from_core(
-        cls, retort: Retort, core: dto.FullGame, files: Sequence[hints.FileMeta] = ()
+        cls,
+        retort: Retort,
+        core: dto.FullGame,
+        files: Sequence[hints.FileMeta] = (),
+        game_wide: scn.GameWideScenario | None = None,
     ) -> Self:
         ...
 
     @overload
     @classmethod
     def from_core(
-        cls, retort: Retort, core: None = None, files: Sequence[hints.FileMeta] = ()
+        cls,
+        retort: Retort,
+        core: None = None,
+        files: Sequence[hints.FileMeta] = (),
+        game_wide: scn.GameWideScenario | None = None,
     ) -> None:
         ...
 
@@ -90,6 +100,7 @@ class FullGame:
         retort: Retort,
         core: dto.FullGame | None = None,
         files: Sequence[hints.FileMeta] = (),
+        game_wide: scn.GameWideScenario | None = None,
     ) -> "Self | None":
         if core is None:
             return None
@@ -101,6 +112,7 @@ class FullGame:
             start_at=core.start_at,
             levels=[Level.from_core(retort, level) for level in core.levels],
             files=[GameFile.from_core(file) for file in files],
+            game_wide=retort.dump(game_wide or scn.GameWideScenario()),
         )
 
 

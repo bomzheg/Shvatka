@@ -1,5 +1,5 @@
 from io import BytesIO
-from typing import Annotated, Any
+from typing import Annotated
 
 from adaptix import Retort
 from dishka import FromDishka
@@ -21,7 +21,6 @@ from shvatka.core.files.interactors import CollectFileGarbageInteractor
 from shvatka.core.games.admin_interactors import (
     AdminChangeGameStatusInteractor,
     AdminGamesListInteractor,
-    AdminGameWideReaderInteractor,
     AdminResendCurrentLevelInteractor,
     AdminUpdateGameScenarioInteractor,
     AdminUploadGameFileInteractor,
@@ -351,16 +350,6 @@ async def change_game_status(
 
 
 @inject
-async def get_game_wide(
-    identity: FromDishka[ApiIdentityProvider],
-    interactor: FromDishka[AdminGameWideReaderInteractor],
-    retort: FromDishka[Retort],
-    id_: Annotated[int, Path(alias="id")],
-) -> dict[str, Any]:
-    return retort.dump(await interactor(game_id=id_, identity=identity))
-
-
-@inject
 async def change_game_scenario(
     identity: FromDishka[ApiIdentityProvider],
     interactor: FromDishka[AdminUpdateGameScenarioInteractor],
@@ -377,7 +366,9 @@ async def change_game_scenario(
         identity=identity,
     )
     files = await get_file_metas(game, identity, game_packager)
-    return games_responses.FullGame.from_core(retort, game, files)
+    return games_responses.FullGame.from_core(
+        retort, game, files, await game_packager.get_game_wide(game.id)
+    )
 
 
 @inject
@@ -475,7 +466,6 @@ def setup() -> APIRouter:
     router.add_api_route("/games", list_games, methods=["GET"])
     router.add_api_route("/games/{id}/status", change_game_status, methods=["PUT"])
     router.add_api_route("/games/{id}/scenario", change_game_scenario, methods=["PUT"])
-    router.add_api_route("/games/{id}/game_wide", get_game_wide, methods=["GET"])
     router.add_api_route("/games/{id}/files", upload_game_file, methods=["POST"])
     router.add_api_route("/games/running/resend", resend_current_level, methods=["POST"])
     router.add_api_route("/files/gc", collect_file_garbage, methods=["POST"])

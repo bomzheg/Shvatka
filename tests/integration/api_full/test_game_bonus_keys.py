@@ -171,22 +171,8 @@ async def test_zip_carries_game_keys(
     assert stored.conditions.get_keys() == {"SHGAME"}
 
 
-@pytest.mark.asyncio
-async def test_author_reads_game_keys(
-    client: AsyncClient,
-    auth: AuthProperties,
-    author: dto.Player,
-    dao: HolderDao,
-):
-    game = await new_game(author, dao)
-    cookies = auth_cookies(auth, author)
-    resp = await put_scenario(client, cookies, game.id, scenario_with_game_keys())
-    assert resp.status_code == 200, resp.text
-
-    resp = await client.get(f"/games/my/{game.id}/game_wide", cookies=cookies)
-
-    assert resp.status_code == 200, resp.text
-    (condition,) = resp.json()["conditions"]
+def assert_game_keys(game_wide: dict) -> None:
+    (condition,) = game_wide["conditions"]
     assert condition["type"] == "EFFECTS_KEY"
     assert condition["keys"] == ["SHGAME"]
     assert condition["effects"]["id"] == GAME_CONDITIONS[0]["effects"]["id"]
@@ -194,35 +180,35 @@ async def test_author_reads_game_keys(
 
 
 @pytest.mark.asyncio
-async def test_game_without_game_keys_reads_empty(
+async def test_game_responses_carry_game_keys(
     client: AsyncClient,
     auth: AuthProperties,
     author: dto.Player,
     dao: HolderDao,
 ):
     game = await new_game(author, dao)
+    cookies = auth_cookies(auth, author)
 
-    resp = await client.get(f"/games/my/{game.id}/game_wide", cookies=auth_cookies(auth, author))
+    saved = await put_scenario(client, cookies, game.id, scenario_with_game_keys())
+    assert saved.status_code == 200, saved.text
+    assert_game_keys(saved.json()["game_wide"])
 
-    assert resp.status_code == 200, resp.text
-    assert resp.json()["conditions"] == []
+    for url in (f"/games/my/{game.id}", f"/games/{game.id}"):
+        resp = await client.get(url, cookies=cookies)
+        assert resp.status_code == 200, resp.text
+        assert_game_keys(resp.json()["game_wide"])
 
 
 @pytest.mark.asyncio
-async def test_another_player_cant_read_game_keys(
+async def test_game_without_game_keys_has_none(
     client: AsyncClient,
     auth: AuthProperties,
     author: dto.Player,
-    harry: dto.Player,
     dao: HolderDao,
 ):
     game = await new_game(author, dao)
-    resp = await put_scenario(
-        client, auth_cookies(auth, author), game.id, scenario_with_game_keys()
-    )
+
+    resp = await client.get(f"/games/my/{game.id}", cookies=auth_cookies(auth, author))
+
     assert resp.status_code == 200, resp.text
-
-    resp = await client.get(f"/games/my/{game.id}/game_wide", cookies=auth_cookies(auth, harry))
-
-    assert resp.status_code != 200
-    assert "SHGAME" not in resp.text
+    assert resp.json()["game_wide"]["conditions"] == []

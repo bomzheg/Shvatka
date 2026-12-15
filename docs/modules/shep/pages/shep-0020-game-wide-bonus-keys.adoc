@@ -237,7 +237,7 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
   Scenario errors: the ui translates `ScenarioErrors` and shows every broken
   rule from its `properties.errors` (`type`, `text`, `description`), not only
   the joined message.
-| ⏳ not started
+| 🚧 in progress
 |===
 
 == Deviations from the plan
@@ -306,6 +306,15 @@ lands, `game_wide.conditions` can be set through scenario upload (zip/JSON).
   count in the total only. The web results have no column of their own for it
   yet; the tooltip names it "ключ игры". The web key log shows `game_bonus`
   as a correct bonus key.
+
+* Phase 4: the web editor saves the game keys inside the scenario document,
+  under `game_wide`, as zip and YAML already carry them. So they are saved
+  with the levels in one request, checked with the whole game, and kept in
+  the draft (SHEP-0016) with the rest of the form. There is no endpoint of
+  their own: every game the api answers with (`FullGame`: the editor's game,
+  the game card, a saved or imported scenario, the admin edit) carries them as
+  `game_wide`, next to its levels and visible to whoever sees those, so the
+  scenario preview and the "keys and timers" view show them too.
 
 == Open questions
 

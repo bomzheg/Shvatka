@@ -366,7 +366,9 @@ async def change_game_scenario(
         identity=identity,
     )
     files = await get_file_metas(game, identity, game_packager)
-    return games_responses.FullGame.from_core(retort, game, files)
+    return games_responses.FullGame.from_core(
+        retort, game, files, await game_packager.get_game_wide(game.id)
+    )
 
 
 @inject

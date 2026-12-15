@@ -92,7 +92,9 @@ async def get_my_game(
 ) -> responses.FullGame:
     game = await interactor(game_id=id_, identity=identity)
     files = await get_file_metas(game, identity, game_packager)
-    return responses.FullGame.from_core(retort, game, files)
+    return responses.FullGame.from_core(
+        retort, game, files, await game_packager.get_game_wide(game.id)
+    )
 
 
 @inject
@@ -133,7 +135,9 @@ async def change_my_game_scenario(
 ) -> responses.FullGame:
     game = await interactor(game_id=id_, raw_scn=scenario, identity=identity)
     files = await get_file_metas(game, identity, game_packager)
-    return responses.FullGame.from_core(retort, game, files)
+    return responses.FullGame.from_core(
+        retort, game, files, await game_packager.get_game_wide(game.id)
+    )
 
 
 @inject
@@ -158,7 +162,9 @@ async def import_my_game_zip(
         zip_file=BytesIO(await file.read()), identity=identity, overwrite=overwrite
     )
     files = await get_file_metas(game, identity, game_packager)
-    return responses.FullGame.from_core(retort, game, files)
+    return responses.FullGame.from_core(
+        retort, game, files, await game_packager.get_game_wide(game.id)
+    )
 
 
 @inject
@@ -235,7 +241,9 @@ async def get_game_card(
 ):
     game = await get_full_game(id_, identity, dao.game)
     files = await get_file_metas(game, identity, game_packager)
-    return responses.FullGame.from_core(retort, game, files)
+    return responses.FullGame.from_core(
+        retort, game, files, await game_packager.get_game_wide(game.id)
+    )
 
 
 @inject

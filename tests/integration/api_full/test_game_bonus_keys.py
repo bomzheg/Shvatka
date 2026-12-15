@@ -73,7 +73,7 @@ async def test_scenario_without_game_keys_keeps_them(
     resp = await put_scenario(client, cookies, game.id, scenario_with_game_keys())
     assert resp.status_code == 200, resp.text
 
-    # the web editor sends no game keys yet: it must not wipe them
+    # a client that knows nothing about game keys must not wipe them
     resp = await put_scenario(client, cookies, game.id, SNAKE_SCENARIO)
 
     assert resp.status_code == 200, resp.text
@@ -169,3 +169,46 @@ async def test_zip_carries_game_keys(
     assert imported.status_code == 200, imported.text
     stored = await check_dao.game.get_game_wide(game.id)
     assert stored.conditions.get_keys() == {"SHGAME"}
+
+
+def assert_game_keys(game_wide: dict) -> None:
+    (condition,) = game_wide["conditions"]
+    assert condition["type"] == "EFFECTS_KEY"
+    assert condition["keys"] == ["SHGAME"]
+    assert condition["effects"]["id"] == GAME_CONDITIONS[0]["effects"]["id"]
+    assert condition["effects"]["bonus_minutes"] == 2
+
+
+@pytest.mark.asyncio
+async def test_game_responses_carry_game_keys(
+    client: AsyncClient,
+    auth: AuthProperties,
+    author: dto.Player,
+    dao: HolderDao,
+):
+    game = await new_game(author, dao)
+    cookies = auth_cookies(auth, author)
+
+    saved = await put_scenario(client, cookies, game.id, scenario_with_game_keys())
+    assert saved.status_code == 200, saved.text
+    assert_game_keys(saved.json()["game_wide"])
+
+    for url in (f"/games/my/{game.id}", f"/games/{game.id}"):
+        resp = await client.get(url, cookies=cookies)
+        assert resp.status_code == 200, resp.text
+        assert_game_keys(resp.json()["game_wide"])
+
+
+@pytest.mark.asyncio
+async def test_game_without_game_keys_has_none(
+    client: AsyncClient,
+    auth: AuthProperties,
+    author: dto.Player,
+    dao: HolderDao,
+):
+    game = await new_game(author, dao)
+
+    resp = await client.get(f"/games/my/{game.id}", cookies=auth_cookies(auth, author))
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["game_wide"]["conditions"] == []

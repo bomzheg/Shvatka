@@ -666,6 +666,7 @@ async def test_admin_edit_completed_game_scenario(
     assert resp.is_success, resp.text
     body = resp.json()
     assert body["id"] == game.id
+    assert body["game_wide"] == {"conditions": []}
     assert body["name"] == ADMIN_SCENARIO["name"]
     assert len(body["levels"]) == len(ADMIN_SCENARIO["levels"])
     stored = await check_dao.game.get_full(game.id)

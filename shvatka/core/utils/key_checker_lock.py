@@ -18,17 +18,11 @@ class KeyCheckerLock(Protocol):
 
 
 class KeyCheckerFactory(Protocol):
-    def lock_team(self, team: dto.Team) -> KeyCheckerLock:
-        raise NotImplementedError
+    """Serializes level testing, which lives in memory and has no transaction.
+
+    The game itself is serialized by the database: see
+    :meth:`GamePlayerDao.lock_team_progress`.
+    """
 
     def lock_player(self, player: dto.Player) -> KeyCheckerLock:
-        raise NotImplementedError
-
-    def lock_globally(self) -> KeyCheckerLock:
-        raise NotImplementedError
-
-    def __call__(self, team: dto.Team) -> KeyCheckerLock:
-        return self.lock_team(team)
-
-    def clear(self) -> None:
         raise NotImplementedError

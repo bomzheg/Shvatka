@@ -25,6 +25,21 @@ class GamePreparer(GameOrgsGetter, Protocol):
 class GamePlayerDao(
     Committer, WaiverChecker, GameOrgsGetter, LevelByTeamGetter, TeamByIdGetter, Protocol
 ):
+    async def lock_team_progress(self, team: dto.Team, game: dto.Game) -> None:
+        """Wait until no other transaction is moving the team through the game.
+
+        Held until this transaction ends: the commit (or rollback) releases it.
+        """
+        raise NotImplementedError
+
+    async def lock_game_progress(self, game: dto.Game) -> None:
+        """Wait until no other transaction is deciding whether the game is over.
+
+        Taken only while already holding a team's lock, never the other way round.
+        Held until this transaction ends.
+        """
+        raise NotImplementedError
+
     async def is_key_duplicate(self, level: dto.LevelTime, team: dto.Team, key: str) -> bool:
         raise NotImplementedError
 

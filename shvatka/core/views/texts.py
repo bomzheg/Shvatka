@@ -42,9 +42,9 @@ def render_effects(effects: action.Effects | None) -> str:
     elif effects.level_up:
         result += "✅"
     if effects.bonus_minutes > 0:
-        result += "+💰"
+        result += f"+{effects.bonus_minutes:g}💰"
     elif effects.bonus_minutes < 0:
-        result += "-💸"
+        result += f"-{abs(effects.bonus_minutes):g}💸"
     if effects.hints_:
         result += f"💡[{render_hints(effects.hints_)}]"
     return result

@@ -135,7 +135,9 @@ async def type_key(
 
 
 async def timer_events(dao: HolderDao, team: dto.Team, game: dto.Game) -> list[dto.GameEvent]:
-    return [e for e in await dao.events.get_team_events(team, game.id) if e.effects.level_up]
+    # a key levelling up saves an event of its own, so pick the timer's by its effects
+    events = await dao.events.get_team_events(team, game.id)
+    return [e for e in events if e.effects.id == TIMER_EFFECTS_ID]
 
 
 @pytest.mark.asyncio

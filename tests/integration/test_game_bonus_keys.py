@@ -23,7 +23,6 @@ from shvatka.core.services.game_stat import get_typed_keys
 from shvatka.core.services.key import KeyProcessor
 from shvatka.core.utils import exceptions
 from shvatka.core.utils.datetime_utils import tz_utc
-from shvatka.core.utils.key_checker_lock import KeyCheckerFactory
 from shvatka.core.views.game import InputContainer
 from shvatka.infrastructure.db.dao.complex.game import (
     FreeLevelCreatorImpl,
@@ -129,7 +128,6 @@ async def started_game_with_game_keys(
 def build_key_checker(
     game: dto.FullGame,
     dao: HolderDao,
-    locker: KeyCheckerFactory,
     scheduler: SchedulerMock,
     view: GameViewMock,
 ) -> CheckKeyInteractor:
@@ -137,12 +135,9 @@ def build_key_checker(
     return CheckKeyInteractor(
         dao=GamePlayerDaoImpl(dao),
         sender=ViewSenderMock(view, OrgNotifierMock(), GameLogWriterMock()),
-        locker=locker,
         scheduler=scheduler,
         current_game=current_game,
-        key_processor=KeyProcessor(
-            dao=GamePlayerDaoImpl(dao), current_game=current_game, locker=locker
-        ),
+        key_processor=KeyProcessor(dao=GamePlayerDaoImpl(dao), current_game=current_game),
     )
 
 
@@ -218,12 +213,11 @@ async def test_game_key_counts_once_per_game(
     gryffindor: dto.Team,
     dao: HolderDao,
     check_dao: HolderDao,
-    locker: KeyCheckerFactory,
     scheduler: SchedulerMock,
 ):
     game = started_game_with_game_keys
     view = GameViewMock()
-    check_key = build_key_checker(game, dao, locker, scheduler, view)
+    check_key = build_key_checker(game, dao, scheduler, view)
     identity = MockIdentityProvider(player=harry, team=gryffindor)
 
     await check_key(key=GAME_KEY, input_container=MockInputContainer(), identity=identity)
@@ -270,11 +264,10 @@ async def test_game_key_of_one_team_is_not_a_duplicate_for_another(
     gryffindor: dto.Team,
     slytherin: dto.Team,
     dao: HolderDao,
-    locker: KeyCheckerFactory,
     scheduler: SchedulerMock,
 ):
     view = GameViewMock()
-    check_key = build_key_checker(started_game_with_game_keys, dao, locker, scheduler, view)
+    check_key = build_key_checker(started_game_with_game_keys, dao, scheduler, view)
 
     await check_key(
         key=GAME_KEY,
@@ -297,12 +290,11 @@ async def test_wrong_key_stays_a_wrong_key_of_the_level(
     harry: dto.Player,
     gryffindor: dto.Team,
     dao: HolderDao,
-    locker: KeyCheckerFactory,
     scheduler: SchedulerMock,
 ):
     game = started_game_with_game_keys
     view = GameViewMock()
-    check_key = build_key_checker(game, dao, locker, scheduler, view)
+    check_key = build_key_checker(game, dao, scheduler, view)
     identity = MockIdentityProvider(player=harry, team=gryffindor)
 
     await check_key(key="SHWRONG", input_container=MockInputContainer(), identity=identity)
@@ -377,12 +369,11 @@ async def test_game_key_counts_on_a_level_without_keys(
     gryffindor: dto.Team,
     dao: HolderDao,
     check_dao: HolderDao,
-    locker: KeyCheckerFactory,
     scheduler: SchedulerMock,
 ):
     game = started_game_with_timer_only_level
     view = GameViewMock()
-    check_key = build_key_checker(game, dao, locker, scheduler, view)
+    check_key = build_key_checker(game, dao, scheduler, view)
     identity = MockIdentityProvider(player=harry, team=gryffindor)
 
     await check_key(key=GAME_KEY, input_container=MockInputContainer(), identity=identity)

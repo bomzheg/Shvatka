@@ -1,0 +1,77 @@
+= SHEP-0021 — Game progress is serialized by the transaction
+:navtitle: SHEP-0021 Game progress locks
+
+[cols="1,4"]
+|===
+| SHEP | 0021
+| Title | Game progress is serialized by the transaction
+| Status | `Accepted, implemented`
+| Created | 2026-12-07
+| Updated | 2026-12-07
+| Related | issue #421
+|===
+
+== Summary
+
+A key or a level timer of a team takes a Postgres advisory lock at the start of
+its transaction, and the interactor's commit releases it. The next key of the
+same team waits for that commit and then reads the level it led to. The in-memory
+team and global locks are gone.
+
+== Context
+
+In game 146 (release 3.7.0) team 61 got three `levels_times` rows for one level:
+two players typed the last key of level 10 three times within 17 seconds, and
+every request moved the team up again.
+
+`KeyProcessor` held an in-memory `asyncio.Lock` per team (`MemoryLockFactory`)
+while it read the current level and wrote the level up, but the commit came
+later, in `CheckKeyInteractor`. In 3.7.0 the views ran in between, so the gap
+was seconds; since SHEP-0009 it is milliseconds, but it is still there. A request
+that took the lock in that gap read the level from before the level up (its own
+session can't see uncommitted rows), found the key not yet typed, and levelled
+the team up once more.
+
+`lock_globally()` around "has every team finished?" had the same flaw: two teams
+finishing at once could each see the other still playing, and nobody marked the
+game finished.
+
+SHEP-0018 puts the commit in the interactor, so a lock that ends inside a
+service can never cover it.
+
+== Decision
+
+* `GamePlayerDao.lock_team_progress(team, game)`:
+  `pg_advisory_xact_lock(game_id, team_id)`. `CheckKeyInteractor` and
+  `GamePlayTimerInteractor` call it before they read anything of the team's
+  progress.
+* `GamePlayerDao.lock_game_progress(game)`: `pg_advisory_xact_lock(game_id)`,
+  taken once a team has finished, before asking whether every team has. Always
+  taken while already holding a team lock, never the other way round, so the two
+  can't deadlock. Postgres keeps the one-bigint and two-int key spaces apart.
+* Both are released by the transaction's end: the interactor's single commit,
+  or the rollback when the request fails or returns early. Nothing has to
+  remember to release them, and the critical section is exactly the
+  transaction.
+* `KeyProcessor` and `TimerProcessor` no longer lock: they run inside the
+  interactor's transaction. `KeyCheckerFactory` is left with `lock_player`,
+  which level testing still uses (it lives in memory, with no transaction).
+
+=== Alternatives
+
+* *Commit inside the in-memory lock, in the service.* Takes the commit back out
+  of the interactor (SHEP-0018), and still only works within one process.
+  Rejected.
+* *`SELECT … FOR UPDATE` on the current `levels_times` row.* A waiting
+  transaction gets back the row it asked for, which after the wait is no longer
+  the current one: the level up inserted a new row instead of changing the old
+  one. Rejected.
+* *A unique index on `(game_id, team_id, level_number)`.* Routed games send a
+  team back to a level it has already been on. Rejected.
+
+== Consequences
+
+* A team's keys are processed one at a time even across processes.
+* A waiting request holds a pool connection while it waits: a handful of keys of
+  one team at once, so negligible.
+* Covered by `tests/integration/test_game_play_concurrency.py`.

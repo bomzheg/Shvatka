@@ -1,12 +1,4 @@
-"""Keys of one team (or of two finishing teams) processed at the same moment.
-
-Each request gets a session of its own, as in production, and the first one is
-held right before its commit: whatever the second one reads meanwhile is what a
-real second request would read while the first is still in flight (issue #421).
-"""
-
-import asyncio
-from dataclasses import dataclass, field
+"""Keys of one team (or of two finishing teams) processed at the same moment."""
 
 import pytest
 from dishka import AsyncContainer
@@ -25,26 +17,11 @@ from tests.mocks.game_view import GameViewMock
 from tests.mocks.org_notifier import OrgNotifierMock
 from tests.mocks.scheduler_mock import SchedulerMock
 from tests.mocks.view_sender import ViewSenderMock
-
-SECOND_REQUEST_WAIT = 0.5
-"""How long the second request is given to (wrongly) get past the first one."""
+from tests.utils.concurrency import CommitHeldDao, second_waited_for_first
 
 
 class MockInputContainer(InputContainer):
     pass
-
-
-@dataclass
-class CommitHeldDao(GamePlayerDaoImpl):
-    """Stops right before the commit until the test lets it go."""
-
-    reached_commit: asyncio.Event = field(default_factory=asyncio.Event)
-    may_commit: asyncio.Event = field(default_factory=asyncio.Event)
-
-    async def commit(self) -> None:
-        self.reached_commit.set()
-        await self.may_commit.wait()
-        await super().commit()
 
 
 def make_interactor(
@@ -85,19 +62,15 @@ async def type_concurrently(
         first_identity = MockIdentityProvider(player=player, team=team)
         player, team, key2 = second
         second_identity = MockIdentityProvider(player=player, team=team)
-        async with asyncio.TaskGroup() as tg:
-            tg.create_task(
-                first_check(key=key, identity=first_identity, input_container=MockInputContainer())
-            )
-            await asyncio.wait_for(held.reached_commit.wait(), timeout=10)
-            second_task = tg.create_task(
-                second_check(
-                    key=key2, identity=second_identity, input_container=MockInputContainer()
-                )
-            )
-            await asyncio.sleep(SECOND_REQUEST_WAIT)
-            second_waited = not second_task.done()
-            held.may_commit.set()
+        second_waited = await second_waited_for_first(
+            held,
+            lambda: first_check(
+                key=key, identity=first_identity, input_container=MockInputContainer()
+            ),
+            lambda: second_check(
+                key=key2, identity=second_identity, input_container=MockInputContainer()
+            ),
+        )
     assert second_waited, "the second key was processed before the first one was committed"
 
 

@@ -115,6 +115,7 @@ async def set_results(game: dto.FullGame, results: GameStat, dao: HolderDao):
     level_times = []
     for team_name, levels in results.results.items():
         team = await team_getter(team_name)
+        previous: dto.LevelTime | None = None
         for level in levels:
             if level.at is not None:
                 lvl = await dao.level_time.set_to_level(
@@ -123,6 +124,9 @@ async def set_results(game: dto.FullGame, results: GameStat, dao: HolderDao):
                     level.number,
                     add_timezone(level.at, timezone=tz_utc),
                 )
+                if previous is not None:
+                    await dao.level_time.set_finished(previous, at=lvl.start_at)
+                previous = lvl
                 level_times.append(lvl)
     for team_name, keys in results.keys.items():
         team = await team_getter(team_name)

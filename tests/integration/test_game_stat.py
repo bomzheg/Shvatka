@@ -10,6 +10,7 @@ from shvatka.core.services.game_stat import (
     get_typed_keys,
 )
 from shvatka.core.utils.datetime_utils import tz_utc
+from shvatka.infrastructure.db.dao.complex.game_play import GamePlayerDaoImpl
 from shvatka.infrastructure.db.dao.complex.key_log import TypedKeyGetterImpl
 from shvatka.infrastructure.db.dao.complex.level_times import GameStatImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
@@ -113,7 +114,7 @@ async def test_game_spy_with_second_level_first_and_last_hint(
 
 
 @pytest.mark.asyncio
-async def test_entering_a_level_closes_the_previous_one(
+async def test_level_up_closes_the_level_it_leaves(
     started_game: dto.FullGame,
     gryffindor: dto.Team,
     slytherin: dto.Team,
@@ -123,7 +124,10 @@ async def test_entering_a_level_closes_the_previous_one(
     first = await dao.level_time.get_current_level_time(gryffindor, started_game)
     entered_at = [first.start_at + timedelta(minutes=m) for m in (10, 25)]
     for level_number, at in enumerate(entered_at, 1):
-        await dao.level_time.set_to_level(gryffindor, started_game, level_number, at)
+        level_time = await dao.level_time.get_current_level_time(gryffindor, started_game)
+        await GamePlayerDaoImpl(dao).level_up(
+            gryffindor, level_time, started_game, level_number, at
+        )
     await dao.commit()
 
     moved = await check_dao.level_time.get_team_level_times(gryffindor, started_game)

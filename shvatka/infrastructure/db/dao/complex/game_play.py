@@ -136,17 +136,18 @@ class GamePlayerDaoImpl(GamePlayerDao):
     async def level_up(
         self,
         team: dto.Team,
-        level: dto.Level,
+        level_time: dto.LevelTime,
         game: dto.Game,
         next_level_number: int,
         at: datetime | None = None,
     ) -> None:
-        await self.dao.level_time.set_to_level(
+        entered = await self.dao.level_time.set_to_level(
             team=team,
             game=game,
             level_number=next_level_number,
             at=at,
         )
+        await self.dao.level_time.set_finished(level_time, at=entered.start_at)
 
     async def finish(self, game: dto.Game) -> None:
         await self.dao.game.set_finished(game)

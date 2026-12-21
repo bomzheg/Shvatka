@@ -83,7 +83,7 @@ class KeyProcessor:
             ):
                 await self.dao.level_up(
                     team=team,
-                    level=lvl,
+                    level_time=level_time,
                     game=game,
                     next_level_number=await define_next_level(
                         dao=self.dao,
@@ -216,6 +216,7 @@ class TimerProcessor:
             await self.find_and_process_level_up_if_needed(
                 team,
                 lvl,
+                current_level_time,
                 [decision.effects],
                 now=now,
                 started_at=started_level_time.start_at,
@@ -225,6 +226,7 @@ class TimerProcessor:
             await self.find_and_process_level_up_if_needed(
                 team,
                 lvl,
+                current_level_time,
                 decision.effects,
                 now=now,
                 started_at=started_level_time.start_at,
@@ -242,6 +244,7 @@ class TimerProcessor:
         self,
         team: dto.Team,
         lvl: dto.Level,
+        level_time: dto.LevelTime,
         effects_list: list[action.Effects],
         now: datetime,
         started_at: datetime,
@@ -256,7 +259,7 @@ class TimerProcessor:
         if level_up_effect:
             await self.dao.level_up(
                 team=team,
-                level=lvl,
+                level_time=level_time,
                 game=game,
                 next_level_number=await define_next_level(
                     dao=self.dao,

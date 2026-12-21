@@ -25,6 +25,13 @@ from shvatka.infrastructure.db.dao.complex.waiver import WaiverApproverImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
 
 
+async def level_up(
+    team: dto.Team, game: dto.FullGame, next_level_number: int, dao: HolderDao
+) -> None:
+    level_time = await dao.level_time.get_current_level_time(team, game)
+    await GamePlayerDaoImpl(dao).level_up(team, level_time, game, next_level_number)
+
+
 @pytest_asyncio.fixture
 async def game(
     complex_scn: RawGameScenario,
@@ -128,7 +135,7 @@ async def finished_game(
         player=draco,
         now=datetime.now(tz_utc),
     )
-    await GamePlayerDaoImpl(dao).level_up(slytherin, game.levels[0], game, 1)
+    await level_up(slytherin, game, 1, dao)
     await asyncio.sleep(0.1)
     await key_processor.submit_key(
         key="SH123",
@@ -136,7 +143,7 @@ async def finished_game(
         player=ron,
         now=datetime.now(tz_utc),
     )
-    await GamePlayerDaoImpl(dao).level_up(gryffindor, game.levels[0], game, 1)
+    await level_up(gryffindor, game, 1, dao)
     await asyncio.sleep(0.2)
     await key_processor.submit_key(
         key="SHOOT",
@@ -144,7 +151,7 @@ async def finished_game(
         player=hermione,
         now=datetime.now(tz_utc),
     )
-    await GamePlayerDaoImpl(dao).level_up(gryffindor, game.levels[1], game, 2)
+    await level_up(gryffindor, game, 2, dao)
     await asyncio.sleep(0.1)
     await key_processor.submit_key(
         key="SHOOT",
@@ -152,7 +159,7 @@ async def finished_game(
         player=draco,
         now=datetime.now(tz_utc),
     )
-    await GamePlayerDaoImpl(dao).level_up(slytherin, game.levels[1], game, 2)
+    await level_up(slytherin, game, 2, dao)
     await dao.game.set_finished(game)
     await dao.commit()
 
@@ -240,21 +247,21 @@ async def finished_routed_game(
         team=gryffindor,
         now=datetime.now(tz_utc),
     )
-    await GamePlayerDaoImpl(dao).level_up(gryffindor, game.levels[0], game, 2)
+    await level_up(gryffindor, game, 2, dao)
     await key_processor.submit_key(
         key="SHTO3",
         player=draco,
         team=slytherin,
         now=datetime.now(tz_utc),
     )
-    await GamePlayerDaoImpl(dao).level_up(slytherin, game.levels[0], game, 2)
+    await level_up(slytherin, game, 2, dao)
     await key_processor.submit_key(
         key="SHTO1",
         player=ron,
         team=gryffindor,
         now=datetime.now(tz_utc),
     )
-    await GamePlayerDaoImpl(dao).level_up(gryffindor, game.levels[0], game, 0)
+    await level_up(gryffindor, game, 0, dao)
     await key_processor.submit_key(
         key="SHTO3",
         player=harry,
@@ -267,14 +274,14 @@ async def finished_routed_game(
         team=gryffindor,
         now=datetime.now(tz_utc),
     )
-    await GamePlayerDaoImpl(dao).level_up(slytherin, game.levels[0], game, 3)
+    await level_up(slytherin, game, 3, dao)
     await key_processor.submit_key(
         key="SHT3",
         player=draco,
         team=slytherin,
         now=datetime.now(tz_utc),
     )
-    await GamePlayerDaoImpl(dao).level_up(slytherin, game.levels[0], game, 3)
+    await level_up(slytherin, game, 3, dao)
     await dao.game.set_finished(game)
     await dao.commit()
 

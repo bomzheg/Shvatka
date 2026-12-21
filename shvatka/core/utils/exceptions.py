@@ -394,6 +394,12 @@ class TeamNotFound(TeamError):
     notify_user = "Команда не найдена"
 
 
+class TeamHasNoChat(TeamError):
+    notify_user = (
+        "У команды нет чата в Telegram. Капитан может привязать его в управлении командой"
+    )
+
+
 class PlayerNotFoundError(SHError):
     notify_user = "Игрок не найден"
 

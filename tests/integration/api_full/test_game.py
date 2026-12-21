@@ -326,6 +326,7 @@ async def test_game_passed_levels(
         team_id=gryffindor.id,
         level_number=0,
         start_at=now - timedelta(minutes=5),
+        finished_at=now - timedelta(minutes=2),
     )
     second = models.LevelTime(
         game_id=started_game.id,
@@ -372,6 +373,7 @@ async def test_game_file_from_passed_level(
             team_id=gryffindor.id,
             level_number=0,
             start_at=now - timedelta(minutes=5),
+            finished_at=now - timedelta(minutes=2),
         )
     )
     dao.level_time._save(

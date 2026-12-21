@@ -31,6 +31,7 @@ class LevelTime(Base):
         server_default=func.now(),
         nullable=False,
     )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         # serves both the current-level lookup (game + team, latest start_at) and
@@ -46,4 +47,5 @@ class LevelTime(Base):
             team=team,
             level_number=self.level_number,
             start_at=self.start_at,
+            finished_at=self.finished_at,
         )

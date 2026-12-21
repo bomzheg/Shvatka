@@ -178,7 +178,7 @@ game and only then fall back to author or organizer rights.
 | **Action** | — | Something that happens and may change the game: a team typed a key, or a level timer fired. | `action.Action`, `TypedKeyAction`, `LevelTimerAction` |
 | **State** | — | What the engine knows when judging an action: which keys the team has already typed, which effects already fired. | `action.State`, `TypedKeysState`, `LevelTimerState` |
 | **Decision** | — | The verdict on an action: significant, effects, no action, or not implemented. Each condition returns one; the level picks the one that counts. | `action.Decision`, `DecisionType` |
-| **Level time** | Время уровня | The record that a team reached a given level at a given moment. The backbone of results — a team's progress *is* its list of level times. | `dto.LevelTime`, `levels_times` table |
+| **Level time** | Время уровня | The record that a team reached a given level at a given moment. The backbone of results — a team's progress *is* its list of level times. It is closed (`finished_at`) when the team leaves the level. | `dto.LevelTime`, `levels_times` table |
 | **Level up** | Переход на уровень | A team leaving its current level for the next (or a routed) one. | `Effects.level_up`, `views.game.LevelUp` |
 | **Key log** | Лог ключей | Every key ever submitted, right or wrong, with who typed it and when. Visible to organizers with `can_see_log_keys`, and published with the game. | `dto.KeyTime`, `dto.InsertedKey`, `log_keys` table |
 | **Key type** | Тип ключа | How a submitted key was judged: `wrong`, `simple` (correct), `bonus` (legacy bonus key), `effects`. | `enums.KeyType` |

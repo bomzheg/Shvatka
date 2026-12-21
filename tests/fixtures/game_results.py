@@ -20,6 +20,7 @@ def game_stat(
                     team=gryffindor,
                     level_number=0,
                     start_at=base_time,
+                    finished_at=base_time + timedelta(minutes=20),
                 ),
                 dto.LevelTime(
                     id=4,
@@ -27,6 +28,7 @@ def game_stat(
                     team=gryffindor,
                     level_number=1,
                     start_at=base_time + timedelta(minutes=20),
+                    finished_at=base_time + timedelta(minutes=30),
                 ),
                 dto.LevelTime(
                     id=5,
@@ -43,6 +45,7 @@ def game_stat(
                     team=slytherin,
                     level_number=0,
                     start_at=base_time,
+                    finished_at=base_time + timedelta(minutes=10),
                 ),
                 dto.LevelTime(
                     id=3,
@@ -50,6 +53,7 @@ def game_stat(
                     team=slytherin,
                     level_number=1,
                     start_at=base_time + timedelta(minutes=10),
+                    finished_at=base_time + timedelta(minutes=40),
                 ),
                 dto.LevelTime(
                     id=6,
@@ -79,6 +83,7 @@ def routed_game_stat(
                     team=gryffindor,
                     level_number=0,
                     start_at=base_time,
+                    finished_at=base_time + timedelta(minutes=10),
                 ),
                 dto.LevelTime(
                     id=3,
@@ -86,6 +91,7 @@ def routed_game_stat(
                     team=gryffindor,
                     level_number=2,
                     start_at=base_time + timedelta(minutes=10),
+                    finished_at=base_time + timedelta(minutes=25),
                 ),
                 dto.LevelTime(
                     id=5,
@@ -93,6 +99,7 @@ def routed_game_stat(
                     team=gryffindor,
                     level_number=0,
                     start_at=base_time + timedelta(minutes=25),
+                    finished_at=base_time + timedelta(minutes=30),
                 ),
                 dto.LevelTime(
                     id=6,
@@ -100,6 +107,7 @@ def routed_game_stat(
                     team=gryffindor,
                     level_number=2,
                     start_at=base_time + timedelta(minutes=30),
+                    finished_at=base_time + timedelta(minutes=35),
                 ),
                 dto.LevelTime(
                     id=7,
@@ -116,6 +124,7 @@ def routed_game_stat(
                     team=slytherin,
                     level_number=0,
                     start_at=base_time,
+                    finished_at=base_time + timedelta(minutes=20),
                 ),
                 dto.LevelTime(
                     id=4,
@@ -123,6 +132,7 @@ def routed_game_stat(
                     team=slytherin,
                     level_number=2,
                     start_at=base_time + timedelta(minutes=20),
+                    finished_at=base_time + timedelta(minutes=40),
                 ),
                 dto.LevelTime(
                     id=8,

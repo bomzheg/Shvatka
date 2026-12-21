@@ -1,7 +1,6 @@
 import typing
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from itertools import pairwise
 
 from shvatka.core.games.dto import BonusEvent
 from shvatka.core.interfaces.printer import (
@@ -451,9 +450,15 @@ def to_results(
         for lt in levels_times:
             routed_lt.setdefault(lt.level, []).append(lt)
         routed_ltd: dict[int, list[LevelTimedelta]] = {}
-        for previous, current in pairwise(levels_times):  # type: LevelTime, LevelTime
-            td = current.time - previous.time
-            routed_ltd.setdefault(previous.level, []).append(LevelTimedelta(previous.level, td))
+        # the last row is the finish or a level the team never solved: no duration to show,
+        # even when the end of the game has closed it
+        for passed in lts[:-1]:
+            if passed.finished_at is None:
+                continue
+            td = passed.finished_at - passed.start_at
+            routed_ltd.setdefault(passed.level_number, []).append(
+                LevelTimedelta(passed.level_number, td)
+            )
         result.append(
             TeamLevels(team, routed_lt, routed_ltd, route_bonuses(lts, bonuses.get(team.id, [])))
         )

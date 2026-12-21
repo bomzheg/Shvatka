@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from .game import FullGame, Game
@@ -14,6 +14,8 @@ class LevelTime:
     team: Team
     level_number: int
     start_at: datetime
+    finished_at: datetime | None = field(default=None, kw_only=True)
+    """When the team left the level; None for the row it is still on, the finish included."""
 
     def to_on_game(
         self,
@@ -27,6 +29,7 @@ class LevelTime:
             team=self.team,
             level_number=self.level_number,
             start_at=self.start_at,
+            finished_at=self.finished_at,
             is_finished=self.has_finished(game),
             hint=hint,
             name_id=name_id,

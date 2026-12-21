@@ -11,6 +11,4 @@ async def swap_saved_message(game: dto.Game, msg: Message, dao: PollDao):
 
 
 async def get_saved_message(game: dto.Game, team: dto.Team, dao: PollDao) -> int | None:
-    chat_id = team.get_chat_id()
-    assert chat_id is not None
-    return await dao.get_poll_msg_id(chat_id=chat_id, game_id=game.id)
+    return await dao.get_poll_msg_id(chat_id=team.get_required_chat_id(), game_id=game.id)

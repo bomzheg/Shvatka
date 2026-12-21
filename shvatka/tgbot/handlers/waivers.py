@@ -67,8 +67,7 @@ async def start_waivers(
         return
     team = await identity_provider.get_team()
     assert team is not None
-    chat_id = team.get_chat_id()
-    assert chat_id is not None
+    chat_id = team.get_required_chat_id()
     msg = await bot.send_message(
         chat_id=chat_id,
         text=get_waiver_poll_text(waiver_results, game),
@@ -120,7 +119,9 @@ async def start_approve_waivers_cmd_handler(
     check_allow_approve_waivers(await identity_provider.get_required_full_team_player())
     assert team is not None
     await total_remove_msg(
-        bot=bot, chat_id=team.get_chat_id(), msg_id=await get_saved_message(game, team, dao.poll)
+        bot=bot,
+        chat_id=team.get_required_chat_id(),
+        msg_id=await get_saved_message(game, team, dao.poll),
     )
     waiver_results = await read_interactor(game_id=game.id, identity=identity_provider)
     await bot.send_message(
@@ -149,7 +150,9 @@ async def start_approve_waivers_cb_handler(
     check_allow_approve_waivers(await identity_provider.get_required_full_team_player())
     await c.answer("Бот написал в ЛС")
     await total_remove_msg(
-        bot=bot, chat_id=team.get_chat_id(), msg_id=await get_saved_message(game, team, dao.poll)
+        bot=bot,
+        chat_id=team.get_required_chat_id(),
+        msg_id=await get_saved_message(game, team, dao.poll),
     )
     waiver_results = await read_interactor(game_id=game.id, identity=identity_provider)
     await bot.send_message(
@@ -198,10 +201,11 @@ async def confirm_approve_waivers_handler(
     team = await get_my_team(player, dao.team_player)
     check_same_team(callback_data, player, team)
     assert team
+    chat_id = team.get_required_chat_id()
     await approve_waivers(game=game, team=team, approver=player, dao=waiver_approver)
     waiver_results = await interactor(game_id=game.id, identity=identity_provider)
     await bot.send_message(
-        chat_id=team.get_chat_id(),  # type: ignore[arg-type]
+        chat_id=chat_id,
         text=get_waiver_final_text(waiver_results, game),
         link_preview_options=LinkPreviewOptions(is_disabled=True),
     )

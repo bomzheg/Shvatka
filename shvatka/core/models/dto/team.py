@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import InitVar, dataclass, field
 
+from shvatka.core.utils.exceptions import TeamHasNoChat
+
 from .chat import Chat
 from .forum_team import ForumTeam
 from .player import Player
@@ -38,6 +40,11 @@ class Team:
         if self._chat is None:
             return None
         return self._chat.tg_id
+
+    def get_required_chat_id(self) -> int:
+        if (chat_id := self.get_chat_id()) is None:
+            raise TeamHasNoChat(team=self)
+        return chat_id
 
     def has_chat(self) -> bool:
         return self._chat is not None

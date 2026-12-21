@@ -400,12 +400,11 @@ async def test_game_key_bonus_is_marked_and_tied_to_no_level(
     gryffindor: dto.Team,
     dao: HolderDao,
     check_dao: HolderDao,
-    locker: KeyCheckerFactory,
     scheduler: SchedulerMock,
 ):
     game = started_game_with_game_keys
     view = GameViewMock()
-    check_key = build_key_checker(game, dao, locker, scheduler, view)
+    check_key = build_key_checker(game, dao, scheduler, view)
     identity = MockIdentityProvider(player=harry, team=gryffindor)
 
     for key in ("SHBONUS", GAME_KEY):  # a level bonus (10 min) and a game one (3 min)

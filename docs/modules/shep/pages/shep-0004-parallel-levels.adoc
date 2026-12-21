@@ -7,8 +7,8 @@
 | Title | Parallel levels
 | Status | `Draft` — the model is agreed in issue #217; nothing is implemented
 | Created | 2026-08-12
-| Updated | 2026-08-31
-| Related | issue #217, PR #320
+| Updated | 2026-12-21
+| Related | issue #217, PR #320, SHEP-0017, SHEP-0020, SHEP-0021
 |===
 
 == Summary
@@ -308,7 +308,9 @@ optional `name_id`.
 | Close the branch, point at the finish.
 
 | `false` | `["x"]`
-| Open `x` and keep the current branch — a fork that keeps its parent.
+| Open `x` and keep the current branch — a fork that keeps its parent. `x` opens
+  at once, bypassing nomination: the parent stays open and reaches `x` through
+  this very key, so under the rule `x` would wait until the parent closed.
 
 | `false` | `null` or `[]`
 | No routing, effects only. *Today's bonus and hint effects.*
@@ -323,8 +325,12 @@ or authors will fall into it.
 opening level into every other level, each of which points at the finish.
 
 The scenario model version goes *1 → 2*, migrating `next_level: "x"` to
-`next_level: ["x"]` on read (`core/migration_utils/`, alongside the existing
-`from_1_to_2`). Stored games keep working untouched.
+`next_level: ["x"]` on read (`core/migration_utils/from_1_to_2`). The existing
+package of that name actually converts `models_0` to version 1, so it is renamed
+to `from_0_to_1` first. Stored games keep working untouched.
+
+`next_level` names levels by `name_id`, which SHEP-0017 makes unique per game, so
+a target is never ambiguous.
 
 === Validation
 
@@ -337,6 +343,10 @@ uniqueness *within* a level. With parallel branches that is no longer enough:
   following the graph forward from every fork, not by comparing the arms: shape 2
   above leaves `{5b, 6}` open together, and those two are not siblings;
 * *fork targets must exist* — every `name_id` in `next_level` resolves;
+* *no "next in order" inside a fork* — refuse `next_level: null` on a level that
+  can be open alongside another. Numbering stays flat, so the next level in order
+  after 5a is its sibling 5b, already open. Arms name their targets explicitly;
+  the restriction can be relaxed later if someone needs it;
 * *arms that converge nowhere* — a fork whose arms nominate disjoint, mutually
   unreachable targets is legitimate (*одинокий рыцарь*) but is also exactly what a
   mistyped join looks like. Warn, do not refuse;
@@ -368,6 +378,21 @@ still open", and the scheduler supports N parallel hint timelines unchanged.
 
 *Level timers.* Already scoped by `lt_id`, so a force-level-up timer closes its
 own branch and leaves the others alone.
+
+*Game-wide keys* (SHEP-0020) keep their own path and never pick a branch. They
+can't move a team, and SHEP-0020 already forbids them to coincide with any level
+key, so the at-most-one-match guarantee is not touched.
+
+*Locks.* A key or timer already takes the team's advisory lock
+(`lock_team_progress`, SHEP-0021) for its whole transaction. Closing a branch,
+evaluating the nominations and opening what they discharge all happen inside
+that one transaction. So two arms closing at the same moment are serialized: the
+second one sees the first one's close, and the join opens 6 exactly once —
+neither both missing it nor both opening it.
+
+*Never an empty position before the finish.* `start_game` puts every team on the
+first level and commits once, so a started game has no team without a branch,
+and "no open branches" safely means "finished".
 
 === Results and time
 
@@ -467,6 +492,13 @@ finish in one pair of fields, where `spawn` would add a third that overlaps both
 * One new nullable column, no changes to existing columns. `finished_at` has to
   be backfilled for historical games — from the next row's `start_at`, which is
   exactly what the results code infers today.
+* The finish stops being a row. Today a finished team gets an extra
+  `levels_times` row with `level_number == len(levels)`; the migration deletes it
+  after using its `start_at` as the last branch's `finished_at`, and the
+  downgrade recreates it (with a new id — nothing references it). The last row of
+  a team that never finished a completed game gets the game's end as
+  `finished_at`, or it would stay open forever. A team's finish time becomes the
+  latest `finished_at` of its branches.
 * Per-level durations become honest independently of parallelism, and one piece
   of fragile inference (`zip` over adjacent rows) disappears.
 * Key uniqueness grows from a per-level rule to a per-game one. Existing
@@ -489,8 +521,8 @@ element — so they can land before the rest of this document is settled.
 | Phase | Content | Status
 
 | 1
-| `finished_at` + backfill migration; storage for nominated targets; position as
-  a set through the DAO and interactors
+| `finished_at` + backfill migration, dropping the finish row; storage for
+  nominated targets; position as a set through the DAO and interactors
 | ⏳ not started
 
 | 2
@@ -499,7 +531,8 @@ element — so they can land before the rest of this document is settled.
 
 | 3
 | Fork and the target rule: `next_level` as a list, `level_up` means "close the
-  branch", the finish as a target. Web handles two or more; the bot gets prefixes
+  branch", the finish as a target. Rename `from_1_to_2` → `from_0_to_1`, scenario
+  version 1 → 2. Web handles two or more; the bot gets prefixes
 | ⏳ not started
 
 | 4

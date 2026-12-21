@@ -132,10 +132,32 @@ rows where it is null. A branch is closed when it is *left*, not when the next
 one starts — which is what makes a duration meaningful once two branches overlap.
 
 A team also carries a second set — the targets nominated by its closed branches
-and not yet opened, described under <<nomination>> below. Whether that is a
-further column on `levels_times` (the target a closing branch pointed at, plus
-whether it has been discharged) or a table of its own is a storage question,
-settled alongside the `finished_at` migration in phase 1.
+and not yet opened, described under <<nomination>> below. It is stored in a
+table of its own, *`nominations`*: one row per target a closing branch points at
+— the team and game, the target level (null for the finish), the branch that
+nominated it, when, and once discharged, when and which `levels_times` row it
+opened. Columns on `levels_times` were the alternative; a fork nominates several
+targets, so they would need an array, and they would lose when each target
+opened. `discharged_at - nominated_at` is also exactly the time a target waited
+at its barrier.
+
+*Lane* / _полоса_:: Which column a branch is shown in — a third domain word for
+`context.md`. One more column,
+*`levels_times.lane`* (int), assigned when the branch opens:
++
+* a branch opened by a closing one inherits its lane;
+* a fork: the first target in `next_level` keeps the parent's lane, every other
+  target gets a new one (the lowest lane the team has free);
+* a fork that keeps its parent: the parent keeps its lane, every target gets a
+  new one;
+* a join: the opened target takes the lowest lane among the branches that
+  nominated it.
++
+The UI orders branches by lane, so the team's columns or tabs keep their order
+as each half moves on, and every player sees the same order. In shape 2, 6 opens
+in 5a's lane and stays where 5a was. The lane is the only record of a branch's
+identity across levels — nothing else links 6b back to 4b — so it is stored, not
+derived from the history at every render.
 
 === The one rule
 
@@ -417,7 +439,7 @@ never told how many levels a game has, so there is no "level 5 of 12" to break.
 
 [source]
 ----
-branches: [{ level_time_id, level_number, name_id, hints, started_at }, …]
+branches: [{ level_time_id, lane, level_number, name_id, hints, started_at }, …]  # ordered by lane
 typed_keys, events   # each tagged with its branch
 is_finished          # now: no open branches
 ----
@@ -489,7 +511,8 @@ finish in one pair of fields, where `spawn` would add a third that overlaps both
 
 == Consequences
 
-* One new nullable column, no changes to existing columns. `finished_at` has to
+* Two new columns on `levels_times` (`finished_at`, `lane`) and one new table
+  (`nominations`); no existing column changes. `finished_at` has to
   be backfilled for historical games — from the next row's `start_at`, which is
   exactly what the results code infers today.
 * The finish stops being a row. Today a finished team gets an extra
@@ -521,8 +544,9 @@ element — so they can land before the rest of this document is settled.
 | Phase | Content | Status
 
 | 1
-| `finished_at` + backfill migration, dropping the finish row; storage for
-  nominated targets; position as a set through the DAO and interactors
+| `finished_at` + backfill migration, dropping the finish row; `lane` (0 for
+  every existing row); the `nominations` table; position as a set through the
+  DAO and interactors
 | ⏳ not started
 
 | 2
@@ -566,7 +590,8 @@ Nothing implemented yet. Filled in as the phases land.
 * *Cycles plus barriers can deadlock.* Refuse such scenarios in validation, or
   detect at runtime and force the target open? Needs an answer before phase 4.
 * *Does barrier waiting time count?* Proposal: yes. The total is wall-clock so it
-  counts automatically, and anything else invites racing to the barrier.
+  counts automatically, and anything else invites racing to the barrier. Either
+  way `nominations` records it per target.
 * *Naming branches for players* — a display label on the level, an exposed
   `name_id`, or nothing? Affects the web layout and the spy.
 * *Nested forks* — a branch forking again is technically free. Allow in the model

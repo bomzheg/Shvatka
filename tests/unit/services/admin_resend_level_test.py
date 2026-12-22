@@ -1,3 +1,4 @@
+import dataclasses
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -187,8 +188,10 @@ async def test_a_team_that_has_finished_is_answered_for_like_the_others():
         teams=[playing, finished],
         level_times={
             playing.id: level_time(5, playing, game, number=0, minutes_ago=1),
-            # level_number past the last level is what "finished" looks like
-            finished.id: level_time(6, finished, game, number=2, minutes_ago=1),
+            finished.id: dataclasses.replace(
+                level_time(6, finished, game, number=1, minutes_ago=5),
+                finished_at=datetime.now(tz=tz_utc),
+            ),
         },
     )
     interactor, sender = build(game, dao)

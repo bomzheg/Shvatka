@@ -93,9 +93,10 @@ class GamePlayerDao(
         team: dto.Team,
         level_time: dto.LevelTime,
         game: dto.Game,
-        next_level_number: int,
-        at: datetime | None = None,
+        next_level_number: int | None,
+        at: datetime,
     ) -> None:
+        """Leave ``level_time`` for the next level; None is the finish."""
         raise NotImplementedError
 
     async def finish(self, game: dto.Game) -> None:

@@ -26,10 +26,12 @@ from shvatka.infrastructure.db.dao.holder import HolderDao
 
 
 async def level_up(
-    team: dto.Team, game: dto.FullGame, next_level_number: int, dao: HolderDao
+    team: dto.Team, game: dto.FullGame, next_level_number: int | None, dao: HolderDao
 ) -> None:
     level_time = await dao.level_time.get_current_level_time(team, game)
-    await GamePlayerDaoImpl(dao).level_up(team, level_time, game, next_level_number)
+    await GamePlayerDaoImpl(dao).level_up(
+        team, level_time, game, next_level_number, at=datetime.now(tz_utc)
+    )
 
 
 @pytest_asyncio.fixture
@@ -151,7 +153,6 @@ async def finished_game(
         player=hermione,
         now=datetime.now(tz_utc),
     )
-    await level_up(gryffindor, game, 2, dao)
     await asyncio.sleep(0.1)
     await key_processor.submit_key(
         key="SHOOT",
@@ -159,7 +160,6 @@ async def finished_game(
         player=draco,
         now=datetime.now(tz_utc),
     )
-    await level_up(slytherin, game, 2, dao)
     await dao.game.set_finished(game)
     await dao.commit()
 
@@ -247,21 +247,18 @@ async def finished_routed_game(
         team=gryffindor,
         now=datetime.now(tz_utc),
     )
-    await level_up(gryffindor, game, 2, dao)
     await key_processor.submit_key(
         key="SHTO3",
         player=draco,
         team=slytherin,
         now=datetime.now(tz_utc),
     )
-    await level_up(slytherin, game, 2, dao)
     await key_processor.submit_key(
         key="SHTO1",
         player=ron,
         team=gryffindor,
         now=datetime.now(tz_utc),
     )
-    await level_up(gryffindor, game, 0, dao)
     await key_processor.submit_key(
         key="SHTO3",
         player=harry,
@@ -274,14 +271,12 @@ async def finished_routed_game(
         team=gryffindor,
         now=datetime.now(tz_utc),
     )
-    await level_up(slytherin, game, 3, dao)
     await key_processor.submit_key(
-        key="SHT3",
+        key="SH3",
         player=draco,
         team=slytherin,
         now=datetime.now(tz_utc),
     )
-    await level_up(slytherin, game, 3, dao)
     await dao.game.set_finished(game)
     await dao.commit()
 

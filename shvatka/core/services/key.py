@@ -41,6 +41,9 @@ class KeyProcessor:
     ) -> dto.InsertedKey | None:
         game = await self.current_game.get_required_full_game()
         level_time = await self.dao.get_current_level_time(team, game)
+        if level_time.finished_at is not None:
+            # a routed key of the last level would bring the team back into the game
+            raise exceptions.TeamAlreadyFinished(team=team, game=game, player=player)
         lvl = await self.dao.get_current_level(team, game)
         correct_keys = await self.dao.get_correct_typed_keys(
             level_time=level_time, game=game, team=team
@@ -132,11 +135,11 @@ async def define_next_level(
     game: dto.FullGame,
     level: dto.Level,
     level_name: str | None = None,
-) -> int:
+) -> int | None:
     if level_name is None:
         assert level.number_in_game is not None
         if len(game.levels) == level.number_in_game + 1:
-            return level.number_in_game + 1
+            return None
         next_level_ = await dao.get_next_level(level, game)
         assert next_level_.number_in_game is not None
         return next_level_.number_in_game
@@ -188,7 +191,7 @@ class TimerProcessor:
     ) -> list[action.Effects]:
         game = await self.current_game.get_required_full_game()
         current_level_time = await self.dao.get_current_level_time(team, game)
-        if current_level_time.has_finished(game):
+        if current_level_time.finished_at is not None:
             logger.warning("team %s is finished, so no timer actions", team.id)
             return []
         lvl = await self.dao.get_current_level(team=team, game=game)

@@ -60,17 +60,16 @@ def convert(stat: dto.GameStat, game: dto.FullGame) -> dict[str, PlotData]:
     for team, level_times in stat.level_times.items():
         abscissa: list[datetime] = []
         ordinate: list[float] = []
-        current_ordinate = 1.0
-        for level_time_prev, level_time_now in pairwise([None, *level_times]):  # type: dto.LevelTime | None, dto.LevelTime | None
-            assert level_time_now is not None
-            if level_time_prev is None:
-                assert game.start_at
-                abscissa.append(game.start_at)
-                current_ordinate = level_time_now.level_number + 1
-                ordinate.append(current_ordinate)
-                continue
-            minutes_to_level = (level_time_now.start_at - level_time_prev.start_at).seconds / 60
-            this_level_scn = game.levels[level_time_prev.level_number].scenario
+        steps = [(lt.level_number, lt.start_at) for lt in level_times]
+        if (finished_at := dto.get_finish_time(level_times)) is not None:
+            steps.append((len(game.levels), finished_at))
+        assert game.start_at
+        abscissa.append(game.start_at)
+        current_ordinate: float = steps[0][0] + 1
+        ordinate.append(current_ordinate)
+        for (level_number, entered_at), (next_number, left_at) in pairwise(steps):
+            minutes_to_level = (left_at - entered_at).seconds / 60
+            this_level_scn = game.levels[level_number].scenario
             step_per_hint = 0.6 / len(this_level_scn.time_hints)
             for hint in this_level_scn.time_hints[1:]:
                 if hint.time > minutes_to_level:
@@ -79,7 +78,7 @@ def convert(stat: dto.GameStat, game: dto.FullGame) -> dict[str, PlotData]:
                     abscissa,
                     ordinate,
                     current_ordinate,
-                    level_time_prev.start_at + timedelta(minutes=hint.time),
+                    entered_at + timedelta(minutes=hint.time),
                     current_ordinate + step_per_hint,
                 )
                 current_ordinate += step_per_hint
@@ -88,10 +87,10 @@ def convert(stat: dto.GameStat, game: dto.FullGame) -> dict[str, PlotData]:
                 abscissa,
                 ordinate,
                 current_ordinate,
-                level_time_now.start_at,
-                level_time_now.level_number + 1 + 1,
+                left_at,
+                next_number + 1 + 1,
             )
-            current_ordinate = level_time_now.level_number + 1 + 1
+            current_ordinate = next_number + 1 + 1
         result[team.name] = PlotData(abscissa, ordinate)
     return result
 

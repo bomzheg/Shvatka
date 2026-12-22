@@ -240,7 +240,7 @@ class AdminResendCurrentLevelInteractor:
         except TeamCurrentLevelNotFound:
             # played teams normally have one; a team without it has nothing to lose
             return []
-        if level_time.has_finished(game):
+        if level_time.finished_at is not None:
             return []
         level = game.levels[level_time.level_number]
         shown = level.get_hints_for_timedelta(datetime.now(tz=tz_utc) - level_time.start_at)

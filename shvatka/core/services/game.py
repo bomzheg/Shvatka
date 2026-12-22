@@ -209,7 +209,7 @@ async def get_game_package(
             id=id_,
             start_at=game.start_at,
             results={
-                key.name: [export_stat.LevelTime.from_dto(lt) for lt in value]
+                key.name: export_level_times(value, len(game.levels))
                 for key, value in (await dao.get_game_level_times_by_teams(game)).items()
             },
             keys={
@@ -224,6 +224,16 @@ async def get_game_package(
     return scn.RawGameScenario(
         scn=retort.dump(scenario), files=contents, stat=retort.dump(game_stat)
     )
+
+
+def export_level_times(
+    level_times: list[dto.LevelTime], levels_count: int
+) -> list[export_stat.LevelTime]:
+    """In the file the finish is an entry of its own, numbered after the last level."""
+    result = [export_stat.LevelTime.from_dto(lt) for lt in level_times]
+    if (finished_at := dto.get_finish_time(level_times)) is not None:
+        result.append(export_stat.LevelTime(number=levels_count, at=finished_at))
+    return result
 
 
 async def rename_game(

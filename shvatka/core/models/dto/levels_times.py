@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from .game import FullGame, Game
+from .game import Game
 from .team import Team
 
 
@@ -15,11 +16,11 @@ class LevelTime:
     level_number: int
     start_at: datetime
     finished_at: datetime | None = field(default=None, kw_only=True)
-    """When the team left the level; None for the row it is still on, the finish included."""
+    """When the team left the level; None while it is still on it. A team whose latest
+    level is left has finished the game."""
 
     def to_on_game(
         self,
-        game: FullGame,
         hint: SpyHintInfo | None,
         name_id: str | None = None,
     ) -> LevelTimeOnGame:
@@ -30,19 +31,26 @@ class LevelTime:
             level_number=self.level_number,
             start_at=self.start_at,
             finished_at=self.finished_at,
-            is_finished=self.has_finished(game),
             hint=hint,
             name_id=name_id,
         )
-
-    def has_finished(self, game: FullGame) -> bool:
-        return self.level_number >= len(game.levels)
 
     def __repr__(self) -> str:
         return (
             f"<LevelTime team={self.team} level_number={self.level_number} "
             f"at={self.start_at.isoformat()}>"
         )
+
+
+def get_finish_time(level_times: Iterable[LevelTime]) -> datetime | None:
+    """When a team with these level times finished the game; None if it never did."""
+    result = None
+    for level_time in level_times:
+        if level_time.finished_at is None:
+            return None
+        if result is None or level_time.finished_at > result:
+            result = level_time.finished_at
+    return result
 
 
 @dataclass
@@ -54,10 +62,9 @@ class SpyHintInfo:
 
 @dataclass
 class LevelTimeOnGame(LevelTime):
-    is_finished: bool
     hint: SpyHintInfo | None
     name_id: str | None
-    """name_id of the current level; None when the team has finished the game."""
+    """None when the game no longer has the level."""
 
     def __repr__(self) -> str:
         return super().__repr__()

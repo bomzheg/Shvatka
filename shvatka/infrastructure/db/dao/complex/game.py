@@ -523,7 +523,7 @@ class GamePlayDaoImpl(GamePlayDao):
     async def get_current_hints(self, identity: IdentityProvider) -> CurrentHintsOnly:
         game = await self.current_game.get_required_full_game()
         level_time = await self.get_level_time(identity)
-        if level_time.has_finished(game):
+        if level_time.finished_at is not None:
             is_finished = True
             hints_ = []
             is_last_hint_shown = False
@@ -546,16 +546,12 @@ class GamePlayDaoImpl(GamePlayDao):
     async def get_passed_levels(self, identity: IdentityProvider) -> PassedLevels:
         game = await self.current_game.get_required_full_game()
         team = await identity.get_required_team()
-        # resolving the current level time also checks the waiver
-        current = await self.get_level_time(identity)
+        # resolving the current level time checks the waiver
+        await self.get_level_time(identity)
         level_times = await self.dao.level_time.get_team_level_times(team, game)
         passed: list[PassedLevelHints] = []
         for level_time in level_times:
-            if (
-                level_time.finished_at is None
-                or level_time.id == current.id
-                or level_time.has_finished(game)
-            ):
+            if level_time.finished_at is None:
                 continue
             level = game.levels[level_time.level_number]
             shown = level.get_hints_for_timedelta(level_time.finished_at - level_time.start_at)

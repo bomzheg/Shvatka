@@ -191,6 +191,28 @@ async def test_next_hint_is_planned_from_level_start():
 
 
 @pytest.mark.asyncio
+async def test_finished_team_gets_no_more_hints_of_its_last_level():
+    level_time = create_level_time()
+    level_time.finished_at = LEVEL_STARTED_AT + timedelta(minutes=3)
+    scheduler = SchedulerMock()
+    sender = ViewSenderStub()
+
+    await send_hint(
+        level=create_level(),
+        lt_id=level_time.id,
+        hint_number=1,
+        team=create_team(),
+        game=create_game(),
+        dao=LevelTimeGetterStub(level_time),
+        sender=sender,
+        scheduler=scheduler,
+    )
+
+    assert sender.tasks == []
+    assert scheduler.plain_hint_calls == []
+
+
+@pytest.mark.asyncio
 async def test_first_hint_and_timers_are_planned_from_level_start():
     level = create_level(timer_minutes=30)
     scheduler = SchedulerMock()

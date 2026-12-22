@@ -7,6 +7,7 @@ from shvatka.core.games.interactors import CheckKeyInteractor
 from shvatka.core.models import dto, enums
 from shvatka.core.models.enums import GameStatus
 from shvatka.core.services.key import KeyProcessor
+from shvatka.core.utils import exceptions
 from shvatka.core.views.game import GameLogEvent, GameLogType, InputContainer
 from shvatka.infrastructure.db.dao.complex.game_play import GamePlayerDaoImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
@@ -142,3 +143,29 @@ async def test_two_teams_finishing_at_once_finish_the_game(
 
     log.assert_one_event(GameLogEvent(GameLogType.GAME_FINISHED, {"game": game.name}))
     assert (await check_dao.game.get_by_id(game.id)).status == GameStatus.finished
+
+
+@pytest.mark.asyncio
+async def test_key_after_the_finish_is_refused(
+    dao: HolderDao,
+    check_dao: HolderDao,
+    scheduler: SchedulerMock,
+    harry: dto.Player,
+    gryffindor: dto.Team,
+    started_routed_game: dto.FullGame,
+):
+    game = started_routed_game
+    check_key = make_interactor(GamePlayerDaoImpl(dao), dao, game, scheduler, GameLogWriterMock())
+    identity = MockIdentityProvider(player=harry, team=gryffindor)
+    for key in ("SHTO3", "SH3"):
+        await check_key(key=key, identity=identity, input_container=MockInputContainer())
+
+    # on the last level this key leads back to the first one
+    with pytest.raises(exceptions.TeamAlreadyFinished):
+        await check_key(key="SHTO1", identity=identity, input_container=MockInputContainer())
+
+    level_times = await check_dao.level_time.get_team_level_times(gryffindor, game)
+    assert [lt.level_number for lt in level_times] == [0, 2]
+    assert level_times[0].finished_at == level_times[1].start_at
+    assert level_times[1].finished_at is not None
+    assert len(await check_dao.key_time.get_typed_keys(game)) == 2

@@ -48,7 +48,8 @@ game_spy = Dialog(
         Jinja(
             "{% for lt in finished %}"
             "🏁<b>{{ lt.team.name }}</b> - финишировала в "
-            "{{ lt.start_at|time_user_timezone }} ({{(now - lt.start_at) | timedelta}} назад)\n"
+            "{{ lt.finished_at|time_user_timezone }} "
+            "({{(now - lt.finished_at) | timedelta}} назад)\n"
             "{% endfor %}"
             "{% for i, lts in stat.items() %}"
             "<b><u>Уровень {{ i + 1 }}</u></b>\n"

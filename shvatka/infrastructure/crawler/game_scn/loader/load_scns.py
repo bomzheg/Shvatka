@@ -117,17 +117,17 @@ async def set_results(game: dto.FullGame, results: GameStat, dao: HolderDao):
         team = await team_getter(team_name)
         previous: dto.LevelTime | None = None
         for level in levels:
-            if level.at is not None:
-                lvl = await dao.level_time.set_to_level(
-                    team,
-                    game,
-                    level.number,
-                    add_timezone(level.at, timezone=tz_utc),
-                )
-                if previous is not None:
-                    await dao.level_time.set_finished(previous, at=lvl.start_at)
-                previous = lvl
-                level_times.append(lvl)
+            if level.at is None:
+                continue
+            at = add_timezone(level.at, timezone=tz_utc)
+            if previous is not None:
+                await dao.level_time.set_finished(previous, at=at)
+                if level.number >= len(game.levels):
+                    # the finish is not a level: its keys belong to the last one
+                    level_times.append(previous)
+                    continue
+            previous = await dao.level_time.set_to_level(team, game, level.number, at)
+            level_times.append(previous)
     for team_name, keys in results.keys.items():
         team = await team_getter(team_name)
         for i, key in enumerate(keys):  # type: int, dto.export_stat.Key

@@ -30,13 +30,6 @@ def game_stat(
                     start_at=base_time + timedelta(minutes=20),
                     finished_at=base_time + timedelta(minutes=30),
                 ),
-                dto.LevelTime(
-                    id=5,
-                    game=finished_game,
-                    team=gryffindor,
-                    level_number=2,
-                    start_at=base_time + timedelta(minutes=30),
-                ),
             ],
             slytherin: [
                 dto.LevelTime(
@@ -54,13 +47,6 @@ def game_stat(
                     level_number=1,
                     start_at=base_time + timedelta(minutes=10),
                     finished_at=base_time + timedelta(minutes=40),
-                ),
-                dto.LevelTime(
-                    id=6,
-                    game=finished_game,
-                    team=slytherin,
-                    level_number=2,
-                    start_at=base_time + timedelta(minutes=40),
                 ),
             ],
         }
@@ -109,13 +95,6 @@ def routed_game_stat(
                     start_at=base_time + timedelta(minutes=30),
                     finished_at=base_time + timedelta(minutes=35),
                 ),
-                dto.LevelTime(
-                    id=7,
-                    game=game,
-                    team=gryffindor,
-                    level_number=3,
-                    start_at=base_time + timedelta(minutes=35),
-                ),
             ],
             slytherin: [
                 dto.LevelTime(
@@ -133,13 +112,6 @@ def routed_game_stat(
                     level_number=2,
                     start_at=base_time + timedelta(minutes=20),
                     finished_at=base_time + timedelta(minutes=40),
-                ),
-                dto.LevelTime(
-                    id=8,
-                    game=game,
-                    team=slytherin,
-                    level_number=3,
-                    start_at=base_time + timedelta(minutes=40),
                 ),
             ],
         },

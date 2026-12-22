@@ -27,7 +27,7 @@ def level_times(team: dto.Team) -> list[dto.LevelTime]:
     return [
         _level_time(id_=10, team=team, level_number=0, offset=0, left=20),
         _level_time(id_=11, team=team, level_number=1, offset=20, left=30),
-        _level_time(id_=12, team=team, level_number=2, offset=30),
+        _level_time(id_=12, team=team, level_number=2, offset=30, left=40),
     ]
 
 
@@ -73,9 +73,11 @@ def test_bonus_without_level_time_resolved_by_time(level_times: list[dto.LevelTi
             _bonus(5.0, level_time_id=None, offset=5),
             _bonus(5.0, level_time_id=None, offset=25),
             _bonus(5.0, level_time_id=None, offset=35),
+            # after the finish the last level is still the team's
+            _bonus(5.0, level_time_id=None, offset=45),
         ],
     )
-    assert [b.level_number for b in resolved] == [0, 1, 2]
+    assert [b.level_number for b in resolved] == [0, 1, 2, 2]
 
 
 def test_bonus_of_unknown_level_time_falls_back_to_time(level_times: list[dto.LevelTime]):

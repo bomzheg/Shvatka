@@ -136,15 +136,14 @@ class LevelTimeDao(BaseDAO[models.LevelTime]):
         level_times = await self.get_game_level_times(game)
         result: dict[dto.Team, list[dto.LevelTimeOnGame]] = {}
         for lt in level_times:
+            # an author may drop levels of a finished game
             if lt.level_number < len(game.levels):
                 hint = self._get_hint(game, lt)
                 name_id = game.levels[lt.level_number].name_id
             else:
                 hint = None
                 name_id = None
-            result.setdefault(lt.team, []).append(
-                lt.to_on_game(game=game, hint=hint, name_id=name_id)
-            )
+            result.setdefault(lt.team, []).append(lt.to_on_game(hint=hint, name_id=name_id))
         return result
 
     def _get_hint(self, game: dto.FullGame, level_times: dto.LevelTime) -> dto.SpyHintInfo:

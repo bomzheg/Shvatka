@@ -328,7 +328,7 @@ game_stat_example = dto.GameStatWithHints(
                 level_number=0,
                 name_id="level_100",
                 start_at=GAME_START_EXAMPLE,
-                is_finished=False,
+                finished_at=GAME_START_EXAMPLE + timedelta(minutes=40),
                 hint=dto.SpyHintInfo(number=0, time=0),
             ),
             dto.LevelTimeOnGame(
@@ -338,7 +338,7 @@ game_stat_example = dto.GameStatWithHints(
                 level_number=0,
                 name_id="level_100",
                 start_at=GAME_START_EXAMPLE + timedelta(minutes=40),
-                is_finished=False,
+                finished_at=GAME_START_EXAMPLE + timedelta(minutes=60),
                 hint=dto.SpyHintInfo(number=2, time=40),
             ),
             dto.LevelTimeOnGame(
@@ -348,7 +348,7 @@ game_stat_example = dto.GameStatWithHints(
                 level_number=1,
                 name_id="level_101",
                 start_at=GAME_START_EXAMPLE + timedelta(minutes=60),
-                is_finished=False,
+                finished_at=GAME_START_EXAMPLE + timedelta(minutes=90),
                 hint=dto.SpyHintInfo(number=1, time=20),
             ),
             dto.LevelTimeOnGame(
@@ -358,7 +358,7 @@ game_stat_example = dto.GameStatWithHints(
                 level_number=2,
                 name_id="level_102",
                 start_at=GAME_START_EXAMPLE + timedelta(minutes=90),
-                is_finished=False,
+                finished_at=GAME_START_EXAMPLE + timedelta(minutes=120),
                 hint=dto.SpyHintInfo(number=2, time=30),
             ),
             dto.LevelTimeOnGame(
@@ -368,7 +368,7 @@ game_stat_example = dto.GameStatWithHints(
                 level_number=3,
                 name_id="level_103",
                 start_at=GAME_START_EXAMPLE + timedelta(minutes=120),
-                is_finished=True,
+                finished_at=GAME_START_EXAMPLE + timedelta(minutes=150),
                 hint=dto.SpyHintInfo(number=2, time=30),
             ),
         ],
@@ -380,7 +380,7 @@ game_stat_example = dto.GameStatWithHints(
                 level_number=0,
                 name_id="level_100",
                 start_at=GAME_START_EXAMPLE,
-                is_finished=False,
+                finished_at=GAME_START_EXAMPLE + timedelta(minutes=35),
                 hint=dto.SpyHintInfo(number=0, time=0),
             ),
             dto.LevelTimeOnGame(
@@ -390,7 +390,7 @@ game_stat_example = dto.GameStatWithHints(
                 level_number=0,
                 name_id="level_100",
                 start_at=GAME_START_EXAMPLE + timedelta(minutes=35),
-                is_finished=False,
+                finished_at=GAME_START_EXAMPLE + timedelta(minutes=53),
                 hint=dto.SpyHintInfo(number=1, time=35),
             ),
             dto.LevelTimeOnGame(
@@ -400,7 +400,7 @@ game_stat_example = dto.GameStatWithHints(
                 level_number=1,
                 name_id="level_101",
                 start_at=GAME_START_EXAMPLE + timedelta(minutes=53),
-                is_finished=False,
+                finished_at=GAME_START_EXAMPLE + timedelta(minutes=88),
                 hint=dto.SpyHintInfo(number=1, time=17),
             ),
             dto.LevelTimeOnGame(
@@ -410,7 +410,7 @@ game_stat_example = dto.GameStatWithHints(
                 level_number=2,
                 name_id="level_102",
                 start_at=GAME_START_EXAMPLE + timedelta(minutes=88),
-                is_finished=False,
+                finished_at=GAME_START_EXAMPLE + timedelta(minutes=140),
                 hint=dto.SpyHintInfo(number=2, time=35),
             ),
             dto.LevelTimeOnGame(
@@ -420,7 +420,7 @@ game_stat_example = dto.GameStatWithHints(
                 level_number=3,
                 name_id="level_103",
                 start_at=GAME_START_EXAMPLE + timedelta(minutes=140),
-                is_finished=True,
+                finished_at=GAME_START_EXAMPLE + timedelta(minutes=175),
                 hint=dto.SpyHintInfo(number=4, time=52),
             ),
         ],

@@ -321,7 +321,6 @@ PREVIEW_LEVEL_TIME = dto.LevelTimeOnGame(
     team=PREVIEW_TEAM,
     level_number=0,
     start_at=PREVIEW_NOW - timedelta(minutes=17),
-    is_finished=False,
     hint=dto.SpyHintInfo(number=1, time=10),
     name_id=PREVIEW_LEVEL.name_id,
 )
@@ -330,8 +329,8 @@ PREVIEW_FINISHED_LEVEL_TIME = dto.LevelTimeOnGame(
     game=PREVIEW_SIMPLE_GAME,
     team=PREVIEW_ANOTHER_TEAM,
     level_number=1,
-    start_at=PREVIEW_NOW - timedelta(minutes=3),
-    is_finished=True,
+    start_at=PREVIEW_NOW - timedelta(minutes=17),
+    finished_at=PREVIEW_NOW - timedelta(minutes=3),
     hint=None,
     name_id=None,
 )

@@ -29,6 +29,7 @@ from shvatka.infrastructure.db import models
 from shvatka.infrastructure.db.dao.complex.game import GameCreatorImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
 from shvatka.infrastructure.nursery import AsyncioNursery
+from tests.fixtures.game_fixtures import level_up
 from tests.fixtures.scn_fixtures import GUID, GUID_2
 
 
@@ -357,6 +358,28 @@ async def test_game_passed_levels(
 
 
 @pytest.mark.asyncio
+async def test_finished_team_has_passed_its_last_level(
+    client: AsyncClient,
+    auth: AuthProperties,
+    harry: dto.Player,
+    gryffindor: dto.Team,
+    started_game: dto.FullGame,
+    dao: HolderDao,
+):
+    await level_up(gryffindor, started_game, 1, dao)
+    await level_up(gryffindor, started_game, None, dao)
+    await dao.commit()
+    cookies = {"Authorization": "Bearer " + auth.create_user_token(harry).access_token}
+
+    current = (await client.get("/games/running/level/current", cookies=cookies)).json()
+    passed = (await client.get("/games/running/level/passed", cookies=cookies)).json()
+
+    assert current["is_finished"] is True
+    assert current["hints"] == []
+    assert [level["level_number"] for level in passed["levels"]] == [0, 1]
+
+
+@pytest.mark.asyncio
 async def test_game_file_from_passed_level(
     client: AsyncClient,
     auth: AuthProperties,
@@ -599,4 +622,7 @@ async def test_game_stat_without_bonuses(
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["bonuses"] == {}
-    assert resp.json()["level_times"]
+    for level_times in resp.json()["level_times"].values():
+        assert [lt["level_number"] for lt in level_times] == [0, 1]
+        assert level_times[0]["finished_at"] == level_times[1]["start_at"]
+        assert level_times[1]["finished_at"] is not None

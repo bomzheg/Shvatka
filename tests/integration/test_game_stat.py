@@ -55,7 +55,7 @@ async def test_game_spy_started(started_game: dto.FullGame, dao: HolderDao, cloc
     for level_time in game_stat:
         assert level_time.hint.number == 0
         assert level_time.hint.time == 0
-        assert level_time.is_finished is False
+        assert level_time.finished_at is None
         assert level_time.level_number == 0
         assert level_time.name_id == started_game.levels[level_time.level_number].name_id
 
@@ -73,12 +73,12 @@ async def test_game_spy_with_first_and_last_hint(
     assert len(game_stat) == 2
     assert game_stat[1].hint.number == 3
     assert game_stat[1].hint.time == 6
-    assert game_stat[1].is_finished is False
+    assert game_stat[1].finished_at is None
     assert game_stat[1].level_number == 0
 
     assert game_stat[0].hint.number == 0
     assert game_stat[0].hint.time == 0
-    assert game_stat[0].is_finished is False
+    assert game_stat[0].finished_at is None
     assert game_stat[0].level_number == 0
 
 
@@ -104,12 +104,12 @@ async def test_game_spy_with_second_level_first_and_last_hint(
     assert len(game_stat) == 2
     assert game_stat[1].hint.number == 3
     assert game_stat[1].hint.time == 5
-    assert game_stat[1].is_finished is False
+    assert game_stat[1].finished_at is None
     assert game_stat[1].level_number == 1
 
     assert game_stat[0].hint.number == 1
     assert game_stat[0].hint.time == 1
-    assert game_stat[0].is_finished is False
+    assert game_stat[0].finished_at is None
     assert game_stat[0].level_number == 1
 
 
@@ -122,8 +122,8 @@ async def test_level_up_closes_the_level_it_leaves(
     check_dao: HolderDao,
 ):
     first = await dao.level_time.get_current_level_time(gryffindor, started_game)
-    entered_at = [first.start_at + timedelta(minutes=m) for m in (10, 25)]
-    for level_number, at in enumerate(entered_at, 1):
+    left_at = [first.start_at + timedelta(minutes=m) for m in (10, 25)]
+    for level_number, at in zip([1, None], left_at, strict=True):
         level_time = await dao.level_time.get_current_level_time(gryffindor, started_game)
         await GamePlayerDaoImpl(dao).level_up(
             gryffindor, level_time, started_game, level_number, at
@@ -131,6 +131,12 @@ async def test_level_up_closes_the_level_it_leaves(
     await dao.commit()
 
     moved = await check_dao.level_time.get_team_level_times(gryffindor, started_game)
-    assert [lt.finished_at for lt in moved] == [*entered_at, None]
+    # the finish is no level: it only closes the last one
+    assert [(lt.level_number, lt.finished_at) for lt in moved] == [
+        (0, left_at[0]),
+        (1, left_at[1]),
+    ]
+    assert await GamePlayerDaoImpl(check_dao).is_team_finished(gryffindor, started_game)
+    assert not await GamePlayerDaoImpl(check_dao).is_team_finished(slytherin, started_game)
     waiting = await check_dao.level_time.get_team_level_times(slytherin, started_game)
     assert [lt.finished_at for lt in waiting] == [None]

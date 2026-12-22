@@ -70,7 +70,7 @@ class GamePlayerDaoImpl(GamePlayerDao):
 
     async def is_team_finished(self, team: dto.Team, game: dto.FullGame) -> bool:
         level_time = await self.dao.level_time.get_current_level_time(team, game)
-        return level_time.has_finished(game)
+        return level_time.finished_at is not None
 
     async def get_played_teams(self, game: dto.Game) -> Iterable[dto.Team]:
         return await self.dao.waiver.get_played_teams(game)
@@ -138,16 +138,17 @@ class GamePlayerDaoImpl(GamePlayerDao):
         team: dto.Team,
         level_time: dto.LevelTime,
         game: dto.Game,
-        next_level_number: int,
-        at: datetime | None = None,
+        next_level_number: int | None,
+        at: datetime,
     ) -> None:
-        entered = await self.dao.level_time.set_to_level(
-            team=team,
-            game=game,
-            level_number=next_level_number,
-            at=at,
-        )
-        await self.dao.level_time.set_finished(level_time, at=entered.start_at)
+        await self.dao.level_time.set_finished(level_time, at=at)
+        if next_level_number is not None:
+            await self.dao.level_time.set_to_level(
+                team=team,
+                game=game,
+                level_number=next_level_number,
+                at=at,
+            )
 
     async def finish(self, game: dto.Game) -> None:
         await self.dao.game.set_finished(game)

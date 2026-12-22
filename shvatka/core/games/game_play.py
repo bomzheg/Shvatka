@@ -107,7 +107,7 @@ async def send_hint(
 ):
     """
     Отправить подсказку (запланированную ранее) и запланировать ещё одну.
-    Если команда уже на следующем уровне - отправлять не надо.
+    Если команда уже на следующем уровне или финишировала - отправлять не надо.
 
     :param level: Подсказка относится к уровню.
     :param lt_id: Идентификатор соответствия уровня и команды.
@@ -119,9 +119,9 @@ async def send_hint(
     :param scheduler: Планировщик.
     """
     lt = await dao.get_current_level_time(team, game)
-    if lt.id != lt_id:
+    if lt.id != lt_id or lt.finished_at is not None:
         logger.debug(
-            "team %s is not on level %s (should %s, actually %s), skip sending hint #%s",
+            "team %s has left level %s (should be on %s, latest is %s), skip sending hint #%s",
             team.id,
             level.number_in_game,
             lt_id,

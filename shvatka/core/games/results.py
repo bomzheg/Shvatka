@@ -60,6 +60,7 @@ class TeamLevels(typing.NamedTuple):
     bonuses: dict[int | None, list[BonusEvent]]
     """Bonuses and penalties routed by level number. The None key means no level:
     bonuses of game keys (SHEP-0020) and those whose level is unknown."""
+    finished_at: datetime | None = None
 
     def get_level_bonus(self, level_number: int) -> timedelta:
         return sum(
@@ -117,7 +118,7 @@ def build_results_table(
 
 
 def results_to_table_routed(game: dto.FullGame, results: Results) -> Table:
-    results.data.sort(key=lambda team_levels: _result_key(team_levels, len(game.levels)))
+    results.data.sort(key=_result_key)
     table = {GAME_NAME: Cell(value=game.name, style=CellStyle.TITLE)}
     blocks = []
     first_row = GAME_NAME.row + 1
@@ -135,7 +136,7 @@ def results_to_table_routed(game: dto.FullGame, results: Results) -> Table:
     if row >= first_row:  # a game without a single bonus has no block at all
         blocks.append(TableBlock(caption=BONUSES_TITLE, first_row=first_row, last_row=row))
     first_row = row + BLOCK_GAP_ROWS
-    row = _add_chronology_part(table, results, row=first_row)
+    row = _add_chronology_part(table, game, results, row=first_row)
     blocks.append(TableBlock(caption=CHRONOLOGY_TITLE, first_row=first_row, last_row=row))
     return Table(
         fields=table,
@@ -146,15 +147,15 @@ def results_to_table_routed(game: dto.FullGame, results: Results) -> Table:
     )
 
 
-def _result_key(team_levels: TeamLevels, levels_count: int) -> tuple[bool, datetime, int, str]:
-    finish = team_levels.get_level_time(levels_count)
+def _result_key(team_levels: TeamLevels) -> tuple[bool, datetime, int, str]:
+    finish = team_levels.finished_at
     last = max(
         (lt.time for level_times in team_levels.levels_times.values() for lt in level_times),
         default=datetime.max,
     )
     return (
         finish is None,
-        finish.time if finish is not None else last,
+        finish if finish is not None else last,
         -len(team_levels.levels_times),
         team_levels.team.name or "",
     )
@@ -212,15 +213,20 @@ def _add_level_times_part(
         table[CellAddress(row=first_row + i, column=LABEL_COLUMN)] = Cell(
             value=team_level_times.team.name, style=CellStyle.TEAM
         )
-        for level_number in team_level_times.levels_times:
-            level_time = team_level_times.get_level_time(level_number)
-            if level_time is None:
-                continue
+        # a level is taken when the next one is entered, the last one at the finish
+        entered = {
+            level_number: level_time.time
+            for level_number in team_level_times.levels_times
+            if (level_time := team_level_times.get_level_time(level_number)) is not None
+        }
+        if team_level_times.finished_at is not None:
+            entered[len(game.levels)] = team_level_times.finished_at
+        for level_number, at in entered.items():
             column = START_COLUMN + level_number
             table[CellAddress(row=first_row + i, column=column)] = Cell(
-                value=level_time.time, format=DATETIME_EXCEL_FORMAT, style=CellStyle.DATA
+                value=at, format=DATETIME_EXCEL_FORMAT, style=CellStyle.DATA
             )
-            _keep_best(best, column, level_time.time, first_row + i)
+            _keep_best(best, column, at, first_row + i)
     _mark_best(table, best)
     return first_row + len(results.data) - 1
 
@@ -269,6 +275,7 @@ def _add_durations_part(
 
 def _add_chronology_part(
     table: dict[CellAddress, Cell],
+    game: dto.FullGame,
     results: Results,
     row: int,
 ) -> int:
@@ -280,12 +287,15 @@ def _add_chronology_part(
         table[CellAddress(row=row, column=LABEL_COLUMN)] = Cell(
             value=team.name, style=CellStyle.TEAM
         )
-        for i, lt in enumerate(lts):
+        steps = [(lt.level_number, lt.start_at) for lt in lts]
+        if (finished_at := dto.get_finish_time(lts)) is not None:
+            steps.append((len(game.levels), finished_at))
+        for i, (level_number, at) in enumerate(steps):
             table[CellAddress(row=row, column=START_COLUMN + i)] = Cell(
-                value=trim_tz(lt.start_at), format=DATETIME_EXCEL_FORMAT, style=CellStyle.DATA
+                value=trim_tz(at), format=DATETIME_EXCEL_FORMAT, style=CellStyle.DATA
             )
             table[CellAddress(row=row + 1, column=START_COLUMN + i)] = Cell(
-                value=lt.level_number + 1, style=CellStyle.HEADER
+                value=level_number + 1, style=CellStyle.HEADER
             )
         row += 2
     return row - 1
@@ -457,8 +467,15 @@ def to_results(
             routed_ltd.setdefault(passed.level_number, []).append(
                 LevelTimedelta(passed.level_number, td)
             )
+        finished_at = dto.get_finish_time(lts)
         result.append(
-            TeamLevels(team, routed_lt, routed_ltd, route_bonuses(lts, bonuses.get(team.id, [])))
+            TeamLevels(
+                team=team,
+                levels_times=routed_lt,
+                levels_timedelta=routed_ltd,
+                bonuses=route_bonuses(lts, bonuses.get(team.id, [])),
+                finished_at=trim_tz(finished_at) if finished_at is not None else None,
+            )
         )
     return Results(data=result, game_stat=game_stat)
 

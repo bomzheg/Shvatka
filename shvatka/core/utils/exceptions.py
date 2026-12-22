@@ -318,6 +318,10 @@ class TeamCurrentLevelNotFound(GameError):
     doc_page = DocPage.WAIVERS
 
 
+class TeamAlreadyFinished(GameError):
+    notify_user = "Команда уже финишировала, ключи больше не принимаются"
+
+
 class GameNotFound(GameError, AttributeError):
     notify_user = "Игра не найдена"
 

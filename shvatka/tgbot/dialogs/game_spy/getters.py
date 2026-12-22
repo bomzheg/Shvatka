@@ -48,12 +48,12 @@ async def get_spy(
     player = await identity.get_required_player()
     stat = sorted(
         await get_game_spy(game, player, game_stat),
-        key=lambda x: (-x.level_number, x.start_at),
+        key=lambda x: (-x.level_number, x.finished_at or x.start_at),
     )
     result = defaultdict(list)
     finished = []
     for s in stat:
-        if s.is_finished:
+        if s.finished_at is not None:
             finished.append(s)
         else:
             result[s.level_number].append(s)

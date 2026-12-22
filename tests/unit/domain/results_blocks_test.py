@@ -20,7 +20,9 @@ from shvatka.core.games.results import (
 from shvatka.core.interfaces.printer import CellAddress, CellStyle, Table, TableBlock
 from shvatka.core.models import dto, enums
 from shvatka.core.models.dto import action
+from shvatka.core.services.game import export_level_times
 from shvatka.core.utils.exceptions import GameNotFinished
+from shvatka.infrastructure.picture.picture import convert
 
 WINNER = dto.Team(id=1, name="Gryffindor", captain=None, is_dummy=False, description=None)
 SECOND = dto.Team(id=2, name="Slytherin", captain=None, is_dummy=False, description=None)
@@ -32,14 +34,17 @@ def game_stat() -> dto.GameStat:
     return dto.GameStat(
         level_times={
             LOSER: _level_times(LOSER, {0: 0, 1: 40, 2: 80}),
-            SECOND: _level_times(SECOND, {0: 0, 1: 20, 2: 70, 3: 100, 4: 130}),
-            WINNER: _level_times(WINNER, {0: 0, 1: 30, 2: 60, 3: 90, 4: 120}),
+            SECOND: _level_times(SECOND, {0: 0, 1: 20, 2: 70, 3: 100}, finish=130),
+            WINNER: _level_times(WINNER, {0: 0, 1: 30, 2: 60, 3: 90}, finish=120),
         }
     )
 
 
-def _level_times(team: dto.Team, offsets: dict[int, int]) -> list[dto.LevelTime]:
+def _level_times(
+    team: dto.Team, offsets: dict[int, int], finish: int | None = None
+) -> list[dto.LevelTime]:
     starts = [GAME_START_EXAMPLE + timedelta(minutes=offset) for offset in offsets.values()]
+    finished_at = None if finish is None else GAME_START_EXAMPLE + timedelta(minutes=finish)
     return [
         dto.LevelTime(
             id=team.id * 100 + level_number,
@@ -47,10 +52,10 @@ def _level_times(team: dto.Team, offsets: dict[int, int]) -> list[dto.LevelTime]
             team=team,
             level_number=level_number,
             start_at=start_at,
-            finished_at=finished_at,
+            finished_at=left_at,
         )
-        for level_number, start_at, finished_at in zip(
-            offsets, starts, [*starts[1:], None], strict=True
+        for level_number, start_at, left_at in zip(
+            offsets, starts, [*starts[1:], finished_at], strict=True
         )
     ]
 
@@ -70,6 +75,31 @@ def test_level_the_team_never_left_has_no_duration() -> None:
     assert {
         level: [ltd.td for ltd in ltds] for level, ltds in team_levels.levels_timedelta.items()
     } == {0: [timedelta(minutes=40)], 1: [timedelta(minutes=40)]}
+
+
+def test_finish_time_is_when_the_last_level_was_left() -> None:
+    assert dto.get_finish_time(
+        _level_times(WINNER, {0: 0, 1: 30}, finish=60)
+    ) == GAME_START_EXAMPLE + timedelta(minutes=60)
+    assert dto.get_finish_time(_level_times(LOSER, {0: 0, 1: 40})) is None
+    assert dto.get_finish_time([]) is None
+
+
+def test_exported_finish_is_an_entry_of_its_own() -> None:
+    finished = export_level_times(_level_times(WINNER, {0: 0, 1: 30}, finish=60), 2)
+    stuck = export_level_times(_level_times(LOSER, {0: 0, 1: 40}), 2)
+
+    assert [(lt.number, lt.at) for lt in finished] == [
+        (number, GAME_START_EXAMPLE + timedelta(minutes=30 * number)) for number in range(3)
+    ]
+    assert [lt.number for lt in stuck] == [0, 1]
+
+
+def test_chart_line_ends_at_the_finish(game_stat: dto.GameStat) -> None:
+    lines = convert(game_stat, game_example)
+
+    assert lines["Gryffindor"].abscissa[-1] == GAME_START_EXAMPLE + timedelta(minutes=120)
+    assert lines["Hufflepuff"].abscissa[-1] == GAME_START_EXAMPLE + timedelta(minutes=80)
 
 
 def test_every_block_of_the_table_is_reported(game_stat: dto.GameStat) -> None:

@@ -163,6 +163,8 @@ async def test_timer_levels_up_at_its_time(
     level_times = await check_dao.level_time.get_team_level_times(gryffindor, game)
     assert [lt.level_number for lt in level_times] == [0, 1]
     assert level_times[1].start_at == first.start_at + timedelta(minutes=TIMER_MINUTES)
+    assert level_times[0].finished_at == level_times[1].start_at
+    assert level_times[1].finished_at is None
     assert [e.effects.id for e in await timer_events(check_dao, gryffindor, game)] == [
         TIMER_EFFECTS_ID
     ]

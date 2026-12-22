@@ -53,6 +53,13 @@ class LevelTimeDao(BaseDAO[models.LevelTime]):
         await self._flush(level_time)
         return level_time.to_dto(team=team, game=game)
 
+    async def set_finished(self, level_time: dto.LevelTime, at: datetime) -> None:
+        await self.session.execute(
+            update(models.LevelTime)
+            .where(models.LevelTime.id == level_time.id)
+            .values(finished_at=at)
+        )
+
     async def lock_team_progress(self, team: dto.Team, game: dto.Game) -> None:
         # the two-int key form; lock_game_progress uses the one-bigint form, and
         # postgres keeps those two key spaces apart

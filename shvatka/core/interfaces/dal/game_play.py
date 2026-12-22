@@ -91,7 +91,7 @@ class GamePlayerDao(
     async def level_up(
         self,
         team: dto.Team,
-        level: dto.Level,
+        level_time: dto.LevelTime,
         game: dto.Game,
         next_level_number: int,
         at: datetime | None = None,

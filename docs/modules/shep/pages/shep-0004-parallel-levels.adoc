@@ -5,9 +5,9 @@
 |===
 | SHEP | 0004
 | Title | Parallel levels
-| Status | `Draft` — the model is agreed in issue #217; nothing is implemented
+| Status | `Draft` — the model is agreed in issue #217; only `finished_at` of phase 1 is implemented
 | Created | 2026-08-12
-| Updated | 2026-12-21
+| Updated | 2026-12-22
 | Related | issue #217, PR #320, SHEP-0017, SHEP-0020, SHEP-0021
 |===
 
@@ -519,9 +519,10 @@ finish in one pair of fields, where `spawn` would add a third that overlaps both
   `levels_times` row with `level_number == len(levels)`; the migration deletes it
   after using its `start_at` as the last branch's `finished_at`, and the
   downgrade recreates it (with a new id — nothing references it). The last row of
-  a team that never finished a completed game gets the game's end as
-  `finished_at`, or it would stay open forever. A team's finish time becomes the
-  latest `finished_at` of its branches.
+  a team that never finished keeps `finished_at` empty: in a completed game an
+  open branch means "never finished", where closing it would make a stuck team
+  look like a finished one. A finished team's finish time becomes the latest
+  `finished_at` of its branches.
 * Per-level durations become honest independently of parallelism, and one piece
   of fragile inference (`zip` over adjacent rows) disappears.
 * Key uniqueness grows from a per-level rule to a per-game one. Existing
@@ -536,7 +537,8 @@ finish in one pair of fields, where `spawn` would add a third that overlaps both
 
 == Phases and status
 
-Nothing is started. Phases 1 and 2 change no behaviour — the set always has one
+Only `finished_at` has landed: it makes durations honest on its own, whatever happens
+to the rest. Phases 1 and 2 change no behaviour — the set always has one
 element — so they can land before the rest of this document is settled.
 
 [cols="1,4,2",options="header"]
@@ -544,9 +546,13 @@ element — so they can land before the rest of this document is settled.
 | Phase | Content | Status
 
 | 1
-| `finished_at` + backfill migration, dropping the finish row; `lane` (0 for
-  every existing row); the `nominations` table; position as a set through the
-  DAO and interactors
+| `finished_at` + backfill migration; durations in the results and the passed
+  levels read it
+| ✅ done
+
+| 1
+| Dropping the finish row; `lane` (0 for every existing row); the `nominations`
+  table; position as a set through the DAO and interactors
 | ⏳ not started
 
 | 2
@@ -574,7 +580,10 @@ element — so they can land before the rest of this document is settled.
 
 == Deviations from the plan
 
-Nothing implemented yet. Filled in as the phases land.
+* *The finish row stays for now.* `finished_at` landed alone, and dropping the row
+  changes `has_finished`, the stat API and the web. Until then the finish row is
+  the one a finished team leaves open, so "no open branches" does not mean
+  "finished" yet.
 
 == Open questions
 

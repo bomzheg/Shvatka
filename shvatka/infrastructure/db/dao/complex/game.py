@@ -2,7 +2,6 @@ import typing
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from itertools import pairwise
 
 from shvatka.core.games.adapters import (
     AdminGameStatusChanger,
@@ -551,17 +550,21 @@ class GamePlayDaoImpl(GamePlayDao):
         current = await self.get_level_time(identity)
         level_times = await self.dao.level_time.get_team_level_times(team, game)
         passed: list[PassedLevelHints] = []
-        for level_time, next_level_time in pairwise(level_times):
-            if level_time.id == current.id or level_time.has_finished(game):
+        for level_time in level_times:
+            if (
+                level_time.finished_at is None
+                or level_time.id == current.id
+                or level_time.has_finished(game)
+            ):
                 continue
             level = game.levels[level_time.level_number]
-            shown = level.get_hints_for_timedelta(next_level_time.start_at - level_time.start_at)
+            shown = level.get_hints_for_timedelta(level_time.finished_at - level_time.start_at)
             passed.append(
                 PassedLevelHints(
                     level_number=level_time.level_number,
                     level_time_id=level_time.id,
                     started_at=level_time.start_at,
-                    finished_at=next_level_time.start_at,
+                    finished_at=level_time.finished_at,
                     hints=shown,
                     is_last_hint_shown=level.is_last_hint_shown(len(shown)),
                 )

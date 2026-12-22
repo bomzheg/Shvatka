@@ -549,13 +549,17 @@ async def test_get_passed_levels(
     now = datetime.now(tz=tz_utc)
     first_started_at = now - timedelta(minutes=9)
     second_started_at = now - timedelta(minutes=2)
-    for level_number, start_at in ((0, first_started_at), (1, second_started_at)):
+    for level_number, start_at, finished_at in (
+        (0, first_started_at, second_started_at),
+        (1, second_started_at, None),
+    ):
         dao.level_time._save(
             models.LevelTime(
                 game_id=game_with_waivers.id,
                 team_id=gryffindor.id,
                 level_number=level_number,
                 start_at=start_at,
+                finished_at=finished_at,
             )
         )
     await dao.commit()

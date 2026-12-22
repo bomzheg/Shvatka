@@ -25,13 +25,15 @@ def team() -> dto.Team:
 @pytest.fixture
 def level_times(team: dto.Team) -> list[dto.LevelTime]:
     return [
-        _level_time(id_=10, team=team, level_number=0, offset=0),
-        _level_time(id_=11, team=team, level_number=1, offset=20),
+        _level_time(id_=10, team=team, level_number=0, offset=0, left=20),
+        _level_time(id_=11, team=team, level_number=1, offset=20, left=30),
         _level_time(id_=12, team=team, level_number=2, offset=30),
     ]
 
 
-def _level_time(id_: int, team: dto.Team, level_number: int, offset: int) -> dto.LevelTime:
+def _level_time(
+    id_: int, team: dto.Team, level_number: int, offset: int, left: int | None = None
+) -> dto.LevelTime:
     # computing bonuses never reads the game, so it is not needed here
     return dto.LevelTime(
         id=id_,
@@ -39,6 +41,7 @@ def _level_time(id_: int, team: dto.Team, level_number: int, offset: int) -> dto
         team=team,
         level_number=level_number,
         start_at=BASE_TIME + timedelta(minutes=offset),
+        finished_at=None if left is None else BASE_TIME + timedelta(minutes=left),
     )
 
 

@@ -15,6 +15,7 @@ from shvatka.core.games.results import (
     LEVEL_TIMES_TITLE,
     TOTAL_TITLE,
     build_results_table,
+    to_results,
 )
 from shvatka.core.interfaces.printer import CellAddress, CellStyle, Table, TableBlock
 from shvatka.core.models import dto, enums
@@ -38,15 +39,19 @@ def game_stat() -> dto.GameStat:
 
 
 def _level_times(team: dto.Team, offsets: dict[int, int]) -> list[dto.LevelTime]:
+    starts = [GAME_START_EXAMPLE + timedelta(minutes=offset) for offset in offsets.values()]
     return [
         dto.LevelTime(
             id=team.id * 100 + level_number,
             game=game_example,
             team=team,
             level_number=level_number,
-            start_at=GAME_START_EXAMPLE + timedelta(minutes=offset),
+            start_at=start_at,
+            finished_at=finished_at,
         )
-        for level_number, offset in offsets.items()
+        for level_number, start_at, finished_at in zip(
+            offsets, starts, [*starts[1:], None], strict=True
+        )
     ]
 
 
@@ -55,6 +60,16 @@ def test_teams_are_ordered_by_result(game_stat: dto.GameStat) -> None:
     times = next(block for block in table.blocks if block.caption == LEVEL_TIMES_TITLE)
 
     assert _teams_of(table, times) == ["Gryffindor", "Slytherin", "Hufflepuff"]
+
+
+def test_level_the_team_never_left_has_no_duration() -> None:
+    level_times = _level_times(LOSER, {0: 0, 1: 40, 2: 80})
+
+    (team_levels,) = to_results(dto.GameStat(level_times={LOSER: level_times})).data
+
+    assert {
+        level: [ltd.td for ltd in ltds] for level, ltds in team_levels.levels_timedelta.items()
+    } == {0: [timedelta(minutes=40)], 1: [timedelta(minutes=40)]}
 
 
 def test_every_block_of_the_table_is_reported(game_stat: dto.GameStat) -> None:

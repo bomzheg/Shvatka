@@ -450,9 +450,7 @@ def to_results(
         for lt in levels_times:
             routed_lt.setdefault(lt.level, []).append(lt)
         routed_ltd: dict[int, list[LevelTimedelta]] = {}
-        # the last row is the finish or a level the team never solved: no duration to show,
-        # even when the end of the game has closed it
-        for passed in lts[:-1]:
+        for passed in lts:
             if passed.finished_at is None:
                 continue
             td = passed.finished_at - passed.start_at

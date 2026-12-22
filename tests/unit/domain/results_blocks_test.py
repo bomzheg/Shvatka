@@ -62,11 +62,10 @@ def test_teams_are_ordered_by_result(game_stat: dto.GameStat) -> None:
     assert _teams_of(table, times) == ["Gryffindor", "Slytherin", "Hufflepuff"]
 
 
-def test_level_closed_by_the_end_of_the_game_has_no_duration() -> None:
-    *solved, unsolved = _level_times(LOSER, {0: 0, 1: 40, 2: 80})
-    unsolved.finished_at = GAME_START_EXAMPLE + timedelta(minutes=130)
+def test_level_the_team_never_left_has_no_duration() -> None:
+    level_times = _level_times(LOSER, {0: 0, 1: 40, 2: 80})
 
-    (team_levels,) = to_results(dto.GameStat(level_times={LOSER: [*solved, unsolved]})).data
+    (team_levels,) = to_results(dto.GameStat(level_times={LOSER: level_times})).data
 
     assert {
         level: [ltd.td for ltd in ltds] for level, ltds in team_levels.levels_timedelta.items()

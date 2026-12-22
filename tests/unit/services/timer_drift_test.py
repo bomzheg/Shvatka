@@ -151,11 +151,11 @@ def test_calculate_hint_time_counts_from_level_start():
 
 
 class LevelTimeGetterStub:
-    def __init__(self, level_time: dto.LevelTime) -> None:
-        self.level_time = level_time
+    def __init__(self, *level_times: dto.LevelTime) -> None:
+        self.level_times = level_times
 
-    async def get_current_level_time(self, team: dto.Team, game: dto.Game) -> dto.LevelTime:
-        return self.level_time
+    async def get_position(self, team: dto.Team, game: dto.Game) -> list[dto.LevelTime]:
+        return [lt for lt in self.level_times if lt.finished_at is None]
 
 
 class ViewSenderStub(ViewSender):
@@ -186,6 +186,30 @@ async def test_next_hint_is_planned_from_level_start():
     assert len(scheduler.plain_hint_calls) == 1
     *_, hint_number, lt_id, run_at = scheduler.plain_hint_calls[0]
     assert hint_number == 2
+    assert lt_id == level_time.id
+    assert run_at == LEVEL_STARTED_AT + timedelta(minutes=12)
+
+
+@pytest.mark.asyncio
+async def test_hint_is_sent_while_the_team_is_on_a_later_level_too():
+    level_time = create_level_time()
+    later = create_level_time(id_=8, start_at=LEVEL_STARTED_AT + timedelta(minutes=3))
+    scheduler = SchedulerMock()
+    sender = ViewSenderStub()
+
+    await send_hint(
+        level=create_level(),
+        lt_id=level_time.id,
+        hint_number=1,
+        team=create_team(),
+        game=create_game(),
+        dao=LevelTimeGetterStub(level_time, later),
+        sender=sender,
+        scheduler=scheduler,
+    )
+
+    assert len(sender.tasks) == 1
+    *_, lt_id, run_at = scheduler.plain_hint_calls[0]
     assert lt_id == level_time.id
     assert run_at == LEVEL_STARTED_AT + timedelta(minutes=12)
 

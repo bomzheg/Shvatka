@@ -172,6 +172,39 @@ async def test_timer_levels_up_at_its_time(
 
 
 @pytest.mark.asyncio
+async def test_timer_closes_only_its_own_branch(
+    dao: HolderDao,
+    check_dao: HolderDao,
+    scheduler: SchedulerMock,
+    gryffindor: dto.Team,
+    started_timed_game: dto.FullGame,
+):
+    game = started_timed_game
+    [first] = await dao.level_time.get_position(gryffindor, game)
+    # reached later, so the level of the timer is not the latest one
+    other = await dao.level_time.set_to_level(
+        gryffindor, game, 1, at=first.start_at + timedelta(minutes=1)
+    )
+    await dao.commit()
+    view = GameViewMock()
+
+    await make_timer(GamePlayerDaoImpl(dao), dao, game, scheduler, view)(
+        team_id=gryffindor.id,
+        now=first.start_at + timedelta(minutes=TIMER_MINUTES),
+        started_level_time_id=first.id,
+        input_container=SchedulerContainer(),
+    )
+
+    position = await check_dao.level_time.get_position(gryffindor, game)
+    assert first.id not in [branch.id for branch in position]
+    assert position[0].id == other.id
+    assert len(position) == 2
+    [event] = await timer_events(check_dao, gryffindor, game)
+    assert event.level_time_id == first.id
+    view.assert_send_only_puzzle(gryffindor, game.levels[1])
+
+
+@pytest.mark.asyncio
 async def test_timer_too_early_does_nothing(
     dao: HolderDao,
     check_dao: HolderDao,

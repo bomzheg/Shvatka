@@ -30,7 +30,7 @@ from shvatka.core.interfaces.dal.game_draft import (
     ScenarioVersionGetter,
 )
 from shvatka.core.interfaces.dal.level import GameLevelsGetter
-from shvatka.core.interfaces.dal.level_times import LevelByTeamGetter
+from shvatka.core.interfaces.dal.level_times import TeamPositionGetter
 from shvatka.core.interfaces.dal.player import PlayerByUserGetter
 from shvatka.core.interfaces.dal.waiver import WaiverChecker
 from shvatka.core.interfaces.identity import IdentityProvider
@@ -108,7 +108,7 @@ class AdminGameStatusChanger(
         raise NotImplementedError
 
 
-class AdminLevelResender(LevelByTeamGetter, Protocol):
+class AdminLevelResender(TeamPositionGetter, Protocol):
     async def get_played_teams(self, game: dto.Game) -> Iterable[dto.Team]:
         raise NotImplementedError
 

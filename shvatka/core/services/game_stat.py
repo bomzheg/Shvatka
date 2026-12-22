@@ -55,4 +55,9 @@ async def get_game_spy(
     game: dto.Game, player: dto.Player, dao: GameStatDao
 ) -> list[dto.LevelTimeOnGame]:
     stat = await get_game_stat_with_hints(game, player, dao)
-    return [lts[-1] for lts in stat.level_times.values()]
+    result: list[dto.LevelTimeOnGame] = []
+    for level_times in stat.level_times.values():
+        position = [lt for lt in level_times if lt.finished_at is None]
+        # a finished team is shown by the last level it left
+        result.extend(position or [max(level_times, key=lambda lt: lt.finished_at or lt.start_at)])
+    return result

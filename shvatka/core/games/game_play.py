@@ -3,7 +3,7 @@ import logging
 from datetime import datetime, timedelta
 
 from shvatka.core.interfaces.dal.game_play import GamePreparer
-from shvatka.core.interfaces.dal.level_times import GameStarter, LevelByTeamGetter
+from shvatka.core.interfaces.dal.level_times import GameStarter, TeamPositionGetter
 from shvatka.core.interfaces.scheduler import Scheduler
 from shvatka.core.models import dto
 from shvatka.core.models.dto import action, hints
@@ -101,13 +101,13 @@ async def send_hint(
     hint_number: int,
     team: dto.Team,
     game: dto.Game,
-    dao: LevelByTeamGetter,
+    dao: TeamPositionGetter,
     sender: ViewSender,
     scheduler: Scheduler,
 ):
     """
     Отправить подсказку (запланированную ранее) и запланировать ещё одну.
-    Если команда уже на следующем уровне или финишировала - отправлять не надо.
+    Если команда уже ушла с этого уровня - отправлять не надо.
 
     :param level: Подсказка относится к уровню.
     :param lt_id: Идентификатор соответствия уровня и команды.
@@ -118,14 +118,14 @@ async def send_hint(
     :param sender: Отправляет то, что надо показать, во вьюхи.
     :param scheduler: Планировщик.
     """
-    lt = await dao.get_current_level_time(team, game)
-    if lt.id != lt_id or lt.finished_at is not None:
+    position = await dao.get_position(team, game)
+    lt = next((branch for branch in position if branch.id == lt_id), None)
+    if lt is None:
         logger.debug(
-            "team %s has left level %s (should be on %s, latest is %s), skip sending hint #%s",
+            "team %s has left level %s (lt %s), skip sending hint #%s",
             team.id,
             level.number_in_game,
             lt_id,
-            lt.id,
             hint_number,
         )
         return

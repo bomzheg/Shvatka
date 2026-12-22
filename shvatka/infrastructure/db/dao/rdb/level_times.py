@@ -68,7 +68,19 @@ class LevelTimeDao(BaseDAO[models.LevelTime]):
     async def lock_game_progress(self, game: dto.Game) -> None:
         await self.session.execute(select(func.pg_advisory_xact_lock(game.id)))
 
+    async def get_position(self, team: dto.Team, game: dto.Game) -> list[dto.LevelTime]:
+        level_times = await self.get_team_level_times(team, game)
+        if not level_times:
+            # not to be mistaken for a finished team, whose position is empty too
+            raise exceptions.TeamCurrentLevelNotFound(team=team, game=game)
+        return [lt for lt in level_times if lt.finished_at is None]
+
     async def get_current_level_time(self, team: dto.Team, game: dto.Game) -> dto.LevelTime:
+        """The latest level of the team; a finished team has already left it.
+
+        Only for the web API, which still shows one level (SHEP-0004, phase 2).
+        Everything that moves a team asks for its position.
+        """
         db = await self._get_current(team.id, game.id)
         if db is None:
             raise exceptions.TeamCurrentLevelNotFound(team=team, game=game)
@@ -93,7 +105,7 @@ class LevelTimeDao(BaseDAO[models.LevelTime]):
                 models.LevelTime.game_id == game.id,
                 models.LevelTime.team_id == team.id,
             )
-            .order_by(models.LevelTime.start_at)
+            .order_by(models.LevelTime.start_at, models.LevelTime.id)
         )
         return [lt.to_dto(game=game, team=team) for lt in result.all()]
 

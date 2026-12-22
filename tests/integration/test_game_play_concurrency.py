@@ -11,7 +11,7 @@ from shvatka.core.utils import exceptions
 from shvatka.core.views.game import GameLogEvent, GameLogType, InputContainer
 from shvatka.infrastructure.db.dao.complex.game_play import GamePlayerDaoImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
-from tests.fixtures.game_fixtures import CurrentGameProviderMock
+from tests.fixtures.game_fixtures import CurrentGameProviderMock, level_up
 from tests.fixtures.identity import MockIdentityProvider
 from tests.mocks.game_log import GameLogWriterMock
 from tests.mocks.game_view import GameViewMock
@@ -128,7 +128,7 @@ async def test_two_teams_finishing_at_once_finish_the_game(
 ):
     game = started_game
     for team in (gryffindor, slytherin):
-        await dao.level_time.set_to_level(team=team, game=game, level_number=1)
+        await level_up(team, game, 1, dao)
     await dao.commit()
     log = GameLogWriterMock()
 

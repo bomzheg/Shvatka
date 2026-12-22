@@ -236,17 +236,18 @@ class AdminResendCurrentLevelInteractor:
 
     async def _level_messages(self, team: dto.Team, game: dto.FullGame) -> list[AnyViewTask]:
         try:
-            level_time = await self.dao.get_current_level_time(team, game)
+            position = await self.dao.get_position(team, game)
         except TeamCurrentLevelNotFound:
             # played teams normally have one; a team without it has nothing to lose
             return []
-        if level_time.finished_at is not None:
-            return []
-        level = game.levels[level_time.level_number]
-        shown = level.get_hints_for_timedelta(datetime.now(tz=tz_utc) - level_time.start_at)
-        # hint #0 is the puzzle itself, the rest are the hints already released
-        tasks: list[AnyViewTask] = [SendPuzzle(team=team, level=level)]
-        tasks.extend(
-            SendHint(team=team, hint_number=number, level=level) for number in range(1, len(shown))
-        )
+        tasks: list[AnyViewTask] = []
+        for branch in position:
+            level = game.levels[branch.level_number]
+            shown = level.get_hints_for_timedelta(datetime.now(tz=tz_utc) - branch.start_at)
+            # hint #0 is the puzzle itself, the rest are the hints already released
+            tasks.append(SendPuzzle(team=team, level=level))
+            tasks.extend(
+                SendHint(team=team, hint_number=number, level=level)
+                for number in range(1, len(shown))
+            )
         return tasks

@@ -28,7 +28,7 @@ from shvatka.infrastructure.db.dao.holder import HolderDao
 async def level_up(
     team: dto.Team, game: dto.FullGame, next_level_number: int | None, dao: HolderDao
 ) -> None:
-    level_time = await dao.level_time.get_current_level_time(team, game)
+    [level_time] = (await dao.level_time.get_position(team, game)).branches
     await GamePlayerDaoImpl(dao).level_up(
         team, level_time, game, next_level_number, at=datetime.now(tz_utc)
     )

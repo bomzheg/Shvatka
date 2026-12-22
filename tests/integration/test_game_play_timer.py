@@ -149,7 +149,7 @@ async def test_timer_levels_up_at_its_time(
     started_timed_game: dto.FullGame,
 ):
     game = started_timed_game
-    first = await dao.level_time.get_current_level_time(gryffindor, game)
+    [first] = (await dao.level_time.get_position(gryffindor, game)).branches
     view = GameViewMock()
 
     await make_timer(GamePlayerDaoImpl(dao), dao, game, scheduler, view)(
@@ -180,7 +180,7 @@ async def test_timer_closes_only_its_own_branch(
     started_timed_game: dto.FullGame,
 ):
     game = started_timed_game
-    [first] = await dao.level_time.get_position(gryffindor, game)
+    [first] = (await dao.level_time.get_position(gryffindor, game)).branches
     # reached later, so the level of the timer is not the latest one
     other = await dao.level_time.set_to_level(
         gryffindor, game, 1, at=first.start_at + timedelta(minutes=1)
@@ -196,9 +196,9 @@ async def test_timer_closes_only_its_own_branch(
     )
 
     position = await check_dao.level_time.get_position(gryffindor, game)
-    assert first.id not in [branch.id for branch in position]
-    assert position[0].id == other.id
-    assert len(position) == 2
+    assert position.get_branch(first.id) is None
+    assert position.get_branch(other.id) is not None
+    assert len(position.branches) == 2
     [event] = await timer_events(check_dao, gryffindor, game)
     assert event.level_time_id == first.id
     view.assert_send_only_puzzle(gryffindor, game.levels[1])
@@ -213,7 +213,7 @@ async def test_timer_too_early_does_nothing(
     started_timed_game: dto.FullGame,
 ):
     game = started_timed_game
-    first = await dao.level_time.get_current_level_time(gryffindor, game)
+    [first] = (await dao.level_time.get_position(gryffindor, game)).branches
 
     await make_timer(GamePlayerDaoImpl(dao), dao, game, scheduler, GameViewMock())(
         team_id=gryffindor.id,
@@ -237,7 +237,7 @@ async def test_timer_of_a_passed_level_does_nothing(
     started_timed_game: dto.FullGame,
 ):
     game = started_timed_game
-    first = await dao.level_time.get_current_level_time(gryffindor, game)
+    [first] = (await dao.level_time.get_position(gryffindor, game)).branches
     await type_key(dao, game, scheduler, harry, gryffindor, "SH123")
     await type_key(dao, game, scheduler, harry, gryffindor, "SH321")
 
@@ -264,7 +264,7 @@ async def test_timer_waits_for_a_key_levelling_up(
     started_timed_game: dto.FullGame,
 ):
     game = started_timed_game
-    first = await dao.level_time.get_current_level_time(gryffindor, game)
+    [first] = (await dao.level_time.get_position(gryffindor, game)).branches
     await type_key(dao, game, scheduler, harry, gryffindor, "SH123")
 
     async with dishka() as key_request, dishka() as timer_request:
@@ -307,7 +307,7 @@ async def test_key_waits_for_a_timer_levelling_up(
     started_timed_game: dto.FullGame,
 ):
     game = started_timed_game
-    first = await dao.level_time.get_current_level_time(gryffindor, game)
+    [first] = (await dao.level_time.get_position(gryffindor, game)).branches
     await type_key(dao, game, scheduler, harry, gryffindor, "SH123")
 
     async with dishka() as timer_request, dishka() as key_request:

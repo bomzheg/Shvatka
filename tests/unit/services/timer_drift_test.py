@@ -154,8 +154,8 @@ class LevelTimeGetterStub:
     def __init__(self, *level_times: dto.LevelTime) -> None:
         self.level_times = level_times
 
-    async def get_position(self, team: dto.Team, game: dto.Game) -> list[dto.LevelTime]:
-        return [lt for lt in self.level_times if lt.finished_at is None]
+    async def get_position(self, team: dto.Team, game: dto.Game) -> dto.Position:
+        return dto.Position.from_level_times(self.level_times)
 
 
 class ViewSenderStub(ViewSender):

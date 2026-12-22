@@ -39,8 +39,7 @@ class LevelTimesGetter(Protocol):
 
 
 class TeamPositionGetter(Protocol):
-    async def get_position(self, team: dto.Team, game: dto.Game) -> list[dto.LevelTime]:
-        """The levels the team is on, in the order it reached them; empty once it finished."""
+    async def get_position(self, team: dto.Team, game: dto.Game) -> dto.Position:
         raise NotImplementedError
 
 

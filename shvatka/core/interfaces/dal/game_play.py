@@ -46,9 +46,6 @@ class GamePlayerDao(
     async def get_played_teams(self, game: dto.Game) -> Iterable[dto.Team]:
         raise NotImplementedError
 
-    async def is_team_finished(self, team: dto.Team, game: dto.FullGame) -> bool:
-        raise NotImplementedError
-
     async def is_all_team_finished(self, game: dto.FullGame) -> bool:
         raise NotImplementedError
 

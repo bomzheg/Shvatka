@@ -69,7 +69,7 @@ class GamePlayerDaoImpl(GamePlayerDao):
         return await self.dao.waiver.check_waiver(player, team, game)
 
     async def is_team_finished(self, team: dto.Team, game: dto.FullGame) -> bool:
-        return not await self.get_position(team, game)
+        return (await self.get_position(team, game)).is_finished
 
     async def get_played_teams(self, game: dto.Game) -> Iterable[dto.Team]:
         return await self.dao.waiver.get_played_teams(game)
@@ -145,7 +145,7 @@ class GamePlayerDaoImpl(GamePlayerDao):
     async def finish(self, game: dto.Game) -> None:
         await self.dao.game.set_finished(game)
 
-    async def get_position(self, team: dto.Team, game: dto.Game) -> list[dto.LevelTime]:
+    async def get_position(self, team: dto.Team, game: dto.Game) -> dto.Position:
         return await self.dao.level_time.get_position(team, game)
 
     async def get_orgs(

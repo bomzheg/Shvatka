@@ -33,7 +33,7 @@ async def test_key_moves_only_the_branch_that_knows_it(
     started_routed_game: dto.FullGame,
 ):
     game = started_routed_game
-    [first] = await dao.level_time.get_position(gryffindor, game)
+    [first] = (await dao.level_time.get_position(gryffindor, game)).branches
     third = await dao.level_time.set_to_level(gryffindor, game, 2)
     await dao.commit()
     view = GameViewMock()
@@ -55,7 +55,7 @@ async def test_key_moves_only_the_branch_that_knows_it(
         )
         position = await check_dao.level_time.get_position(gryffindor, game)
         await check_dao.session.rollback()
-        return [branch.level_number for branch in position]
+        return [branch.level_number for branch in position.branches]
 
     assert await type_key("SHWRONG") == [0, 2]
 

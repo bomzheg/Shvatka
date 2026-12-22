@@ -241,7 +241,7 @@ class AdminResendCurrentLevelInteractor:
             # played teams normally have one; a team without it has nothing to lose
             return []
         tasks: list[AnyViewTask] = []
-        for branch in position:
+        for branch in position.branches:
             level = game.levels[branch.level_number]
             shown = level.get_hints_for_timedelta(datetime.now(tz=tz_utc) - branch.start_at)
             # hint #0 is the puzzle itself, the rest are the hints already released

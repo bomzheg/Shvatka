@@ -119,7 +119,7 @@ async def send_hint(
     :param scheduler: Планировщик.
     """
     position = await dao.get_position(team, game)
-    lt = next((branch for branch in position if branch.id == lt_id), None)
+    lt = position.get_branch(lt_id)
     if lt is None:
         logger.debug(
             "team %s has left level %s (lt %s), skip sending hint #%s",

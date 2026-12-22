@@ -266,23 +266,22 @@ class GamePlayBaseInteractor:
         input_container: InputContainer,
         team: dto.Team,
         game: dto.FullGame,
-        previous: list[dto.LevelTime],
+        previous: dto.Position,
     ) -> ShowTasks:
         """
         :param previous: the team's position before the level up
         """
         tasks = ShowTasks()
-        if await self.dao.is_team_finished(team, game):
+        position = await self.dao.get_position(team, game)
+        if position.is_finished:
             # two teams finishing at once must not both see the other one still playing
             await self.dao.lock_game_progress(game)
             tasks.view.append(GameFinished(team=team, input_container=input_container))
             if await self.dao.is_all_team_finished(game):
                 tasks.extend(await self.all_teams_finished(game))
             return tasks
-        known = {branch.id for branch in previous}
-        for branch in await self.dao.get_position(team, game):
-            if branch.id not in known:
-                tasks.extend(await self.process_opened_level(team, game, branch))
+        for branch in position.opened_since(previous):
+            tasks.extend(await self.process_opened_level(team, game, branch))
         return tasks
 
     async def process_opened_level(

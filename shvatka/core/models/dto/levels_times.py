@@ -42,6 +42,32 @@ class LevelTime:
         )
 
 
+@dataclass(frozen=True)
+class Position:
+    """Everything a team is on at the moment: its open branches."""
+
+    branches: list[LevelTime]
+    """In the order the team reached them."""
+
+    @classmethod
+    def from_level_times(cls, level_times: Iterable[LevelTime]) -> Position:
+        return cls([lt for lt in level_times if lt.finished_at is None])
+
+    @property
+    def is_finished(self) -> bool:
+        return not self.branches
+
+    def get_branch(self, level_time_id: int) -> LevelTime | None:
+        """None if the team has left that level."""
+        for branch in self.branches:
+            if branch.id == level_time_id:
+                return branch
+        return None
+
+    def opened_since(self, previous: Position) -> list[LevelTime]:
+        return [b for b in self.branches if previous.get_branch(b.id) is None]
+
+
 def get_finish_time(level_times: Iterable[LevelTime]) -> datetime | None:
     """When a team with these level times finished the game; None if it never did."""
     result = None

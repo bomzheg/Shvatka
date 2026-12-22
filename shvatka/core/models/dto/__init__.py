@@ -27,6 +27,7 @@ from .levels_times import (
     GameStatWithHints,
     LevelTime,
     LevelTimeOnGame,
+    Position,
     SpyHintInfo,
     get_finish_time,
 )

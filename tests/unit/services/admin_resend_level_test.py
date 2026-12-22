@@ -70,12 +70,12 @@ class FakeResenderDao:
     async def get_played_teams(self, game: dto.Game) -> list[dto.Team]:
         return self.teams
 
-    async def get_position(self, team: dto.Team, game: dto.Game) -> list[dto.LevelTime]:
+    async def get_position(self, team: dto.Team, game: dto.Game) -> dto.Position:
         try:
             level_time = self.level_times[team.id]
         except KeyError as e:
             raise exceptions.TeamCurrentLevelNotFound(team=team, game=game) from e
-        return [level_time] if level_time.finished_at is None else []
+        return dto.Position.from_level_times([level_time])
 
 
 @dataclass

@@ -41,7 +41,7 @@ class KeyProcessor:
     ) -> dto.InsertedKey | None:
         game = await self.current_game.get_required_full_game()
         position = await self.dao.get_position(team, game)
-        if not position:
+        if position.is_finished:
             # a routed key of the last level would bring the team back into the game
             raise exceptions.TeamAlreadyFinished(team=team, game=game, player=player)
         level_time, decision = await self.check_position(key, team, game, position)
@@ -101,11 +101,11 @@ class KeyProcessor:
         key: str,
         team: dto.Team,
         game: dto.FullGame,
-        position: list[dto.LevelTime],
+        position: dto.Position,
     ) -> tuple[dto.LevelTime, action.Decision]:
         """The branch whose level knows the key; a key no level knows goes to the first one."""
         decisions = []
-        for branch in position:
+        for branch in position.branches:
             decision = await self.check_level(key, team, game, branch)
             if isinstance(decision, action.TypedKeyDecision):
                 return branch, decision
@@ -211,7 +211,7 @@ class TimerProcessor:
     ) -> list[action.Effects]:
         game = await self.current_game.get_required_full_game()
         position = await self.dao.get_position(team, game)
-        level_time = next((b for b in position if b.id == started_level_time_id), None)
+        level_time = position.get_branch(started_level_time_id)
         if level_time is None:
             logger.info("team %s has left lt %s, so no timer", team.id, started_level_time_id)
             return []

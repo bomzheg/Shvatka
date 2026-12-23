@@ -524,9 +524,9 @@ async def test_get_current_hints(
     hints_harry = await interactor(
         MockIdentityProvider(user=harry._user, player=harry, team=gryffindor)
     )
-    assert len(hints_.hints) == 2
-    assert len(hints_harry.hints) == 2
-    assert hints_harry.hints == hints_.hints
+    [branch] = hints_.branches
+    assert len(branch.hints) == 2
+    assert hints_harry.branches == hints_.branches
     assert hints_.level_numbers_by_name_id == {
         level.name_id: level.number_in_game for level in game_with_waivers.levels
     }

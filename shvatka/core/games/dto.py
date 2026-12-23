@@ -65,34 +65,41 @@ class GameStatWithBonuses:
 
 
 @dataclass(kw_only=True, frozen=True, slots=True)
-class CurrentHintsAndKeys:
-    hints: list[hints.TimeHint]
-    typed_keys: list[dto.InsertedKey]
-    events: list[Event]
+class BranchHints:
     level_number: int
     level_time_id: int
     started_at: datetime
-    game_id: int
-    is_finished: bool
+    hints: list[hints.TimeHint]
     is_last_hint_shown: bool
     """Whether the last of ``hints`` is the last time hint the level has."""
+
+    def get_guids(self) -> list[str]:
+        return [g for h in self.hints for g in h.get_guids()]
+
+
+@dataclass(kw_only=True, frozen=True, slots=True)
+class CurrentHintsAndKeys:
+    game_id: int
+    branches: list[BranchHints]
+    """The levels the team has open, in the order it reached them."""
+    is_finished: bool
+    typed_keys: list[dto.InsertedKey]
+    events: list[Event]
     level_numbers_by_name_id: dict[str, int]
     """Mapping of level name_id to its number_in_game, used to resolve effects' next_level."""
 
 
 @dataclass(kw_only=True, frozen=True, slots=True)
 class CurrentHintsOnly:
-    hints: list[hints.TimeHint]
-    level_number: int
-    level_time_id: int
-    started_at: datetime
     game_id: int
-    is_finished: bool
-    is_last_hint_shown: bool
-    """Whether the last of ``hints`` is the last time hint the level has."""
+    branches: list[BranchHints]
+
+    @property
+    def is_finished(self) -> bool:
+        return not self.branches
 
     def get_guids(self) -> list[str]:
-        return [g for h in self.hints for g in h.get_guids()]
+        return [g for branch in self.branches for g in branch.get_guids()]
 
 
 @dataclass(kw_only=True, frozen=True, slots=True)

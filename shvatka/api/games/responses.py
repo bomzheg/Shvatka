@@ -15,6 +15,7 @@ from shvatka.core.games.dto import (
 )
 from shvatka.core.games.dto import (
     BonusSource,
+    BranchHints,
     CurrentHintsAndKeys,
     Event,
     GameStatWithBonuses,
@@ -220,6 +221,7 @@ class KeyWithEffects:
     is_duplicate: bool
     at: datetime
     level_number: int
+    level_time_id: int
     player: Player
     team: Team
     effects: Effects | None
@@ -246,6 +248,7 @@ class KeyWithEffects:
             is_duplicate=core.is_duplicate,
             at=core.at,
             level_number=core.level_number,
+            level_time_id=core.level_time_id,
             player=Player.from_core(core.player),
             team=Team.from_core(core.team),
             effects=(
@@ -367,33 +370,45 @@ class GameEvent:
 
 
 @dataclass(kw_only=True, frozen=True, slots=True)
-class CurrentHintResponse:
-    hints: list[hints.TimeHint]
-    typed_keys: list[KeyWithEffects]
-    events: list[GameEvent]
-    game_id: int
+class Branch:
     level_number: int
     level_time_id: int
     started_at: datetime
-    is_finished: bool
+    hints: list[hints.TimeHint]
     is_last_hint_shown: bool
     """Whether the last of ``hints`` is the level's last — the client says so."""
+
+    @classmethod
+    def from_core(cls, core: BranchHints) -> "Branch":
+        return cls(
+            level_number=core.level_number,
+            level_time_id=core.level_time_id,
+            started_at=core.started_at,
+            hints=core.hints,
+            is_last_hint_shown=core.is_last_hint_shown,
+        )
+
+
+@dataclass(kw_only=True, frozen=True, slots=True)
+class CurrentHintResponse:
+    game_id: int
+    branches: list[Branch]
+    """The levels the team has open; empty once it has finished."""
+    is_finished: bool
+    typed_keys: list[KeyWithEffects]
+    events: list[GameEvent]
 
     @classmethod
     def from_core(cls, core: CurrentHintsAndKeys) -> Self:
         level_numbers_by_name_id = core.level_numbers_by_name_id
         return cls(
             game_id=core.game_id,
-            hints=core.hints,
+            branches=[Branch.from_core(branch) for branch in core.branches],
+            is_finished=core.is_finished,
             typed_keys=[
                 KeyWithEffects.from_core(kt, level_numbers_by_name_id) for kt in core.typed_keys
             ],
             events=[GameEvent.from_core(e, level_numbers_by_name_id) for e in core.events],
-            level_number=core.level_number,
-            started_at=core.started_at,
-            level_time_id=core.level_time_id,
-            is_finished=core.is_finished,
-            is_last_hint_shown=core.is_last_hint_shown,
         )
 
 

@@ -76,7 +76,7 @@ class KeyTimeDao(BaseDAO[models.KeyTime]):
         self,
         game: dto.Game,
         team: dto.Team,
-        level_time: dto.LevelTime,
+        level_times: Sequence[dto.LevelTime],
     ) -> list[dto.InsertedKey]:
         result: ScalarResult[models.KeyTime] = await self.session.scalars(
             select(models.KeyTime)
@@ -86,7 +86,7 @@ class KeyTimeDao(BaseDAO[models.KeyTime]):
             )
             .where(
                 models.KeyTime.game_id == game.id,
-                models.KeyTime.level_time_id == level_time.id,
+                models.KeyTime.level_time_id.in_([lt.id for lt in level_times]),
                 models.KeyTime.team_id == team.id,
             )
             .order_by(models.KeyTime.enter_time.desc())
@@ -94,6 +94,7 @@ class KeyTimeDao(BaseDAO[models.KeyTime]):
         return [
             dto.InsertedKey.from_key_time(
                 key_time=key.to_dto(player=key.player.to_dto_user_prefetched(), team=team),
+                level_time_id=key.level_time_id,
                 is_level_up=key.event.effects.level_up if key.event else False,
                 parsed_key=dto.ParsedKey(
                     text=key.key_text,

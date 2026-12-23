@@ -5,9 +5,9 @@
 |===
 | SHEP | 0004
 | Title | Parallel levels
-| Status | `Draft` — the model is agreed in issue #217; phase 1 is implemented
+| Status | `Draft` — the model is agreed in issue #217; phase 1 is implemented, phase 2 is in review
 | Created | 2026-08-12
-| Updated | 2026-12-22
+| Updated | 2026-12-23
 | Related | issue #217, PR #320, SHEP-0017, SHEP-0020, SHEP-0021
 |===
 
@@ -559,13 +559,12 @@ and 2 change no behaviour — the set always has one element — so they can lan
 
 | 1
 | Position as a set through the DAO and interactors: keys, timers, hints, resending
-  a level and the spy work with every open branch. The player's API still
-  shows the latest level until phase 2
+  a level and the spy work with every open branch
 | ✅ done
 
 | 2
-| API returns a list of branches; the web renders a list of length one
-| ⏳ not started
+| API returns a list of branches; the web renders each of them
+| 🔍 in review
 
 | 3
 | `lane` (0 for every existing row) and the `nominations` table. Fork and the target
@@ -592,6 +591,9 @@ and 2 change no behaviour — the set always has one element — so they can lan
 * *A key after the finish is refused* (`TeamAlreadyFinished`). The document did not say
   what happens to it; without the finish row it would be checked against the last
   level, where a routed key could bring the team back into the game.
+* *`branches` has no `lane` and no `name_id` yet.* `lane` is stored only from
+  phase 3, and until then branches come in the order they were opened. `name_id`
+  can give a location away, so it waits for the open question about branch names.
 
 == Open questions
 

@@ -42,6 +42,7 @@ def build_key(type_: enums.KeyType, *, is_duplicate: bool = False) -> dto.Insert
         is_duplicate=is_duplicate,
         at=datetime.now(tz=tz_utc),
         level_number=0,
+        level_time_id=1,
         player=stub("player"),
         team=team(1),
         level_up=False,

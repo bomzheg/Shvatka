@@ -49,6 +49,10 @@ class Position:
     branches: list[LevelTime]
     """In the order the team reached them."""
 
+    def __post_init__(self) -> None:
+        if closed := [branch.id for branch in self.branches if branch.finished_at is not None]:
+            raise ValueError(f"level times {closed} are already left, they are not open branches")
+
     @classmethod
     def from_level_times(cls, level_times: Iterable[LevelTime]) -> Position:
         return cls([lt for lt in level_times if lt.finished_at is None])

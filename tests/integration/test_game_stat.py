@@ -14,6 +14,7 @@ from shvatka.infrastructure.db.dao.complex.game_play import GamePlayerDaoImpl
 from shvatka.infrastructure.db.dao.complex.key_log import TypedKeyGetterImpl
 from shvatka.infrastructure.db.dao.complex.level_times import GameStatImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
+from tests.fixtures.game_fixtures import level_up
 from tests.fixtures.identity import MockIdentityProvider
 from tests.mocks.datetime_mock import ClockMock
 
@@ -91,8 +92,8 @@ async def test_game_spy_with_second_level_first_and_last_hint(
     clock: ClockMock,
 ):
     assert started_game.start_at is not None
-    await dao.level_time.set_to_level(team=gryffindor, game=started_game, level_number=1)
-    await dao.level_time.set_to_level(team=slytherin, game=started_game, level_number=1)
+    await level_up(gryffindor, started_game, 1, dao)
+    await level_up(slytherin, started_game, 1, dao)
     await dao.commit()
     clock.clear()
     clock.add_mock(tz=tz_utc, result=datetime.now(tz_utc) + timedelta(seconds=10))
@@ -121,10 +122,10 @@ async def test_level_up_closes_the_level_it_leaves(
     dao: HolderDao,
     check_dao: HolderDao,
 ):
-    first = await dao.level_time.get_current_level_time(gryffindor, started_game)
+    [first] = (await dao.level_time.get_position(gryffindor, started_game)).branches
     left_at = [first.start_at + timedelta(minutes=m) for m in (10, 25)]
     for level_number, at in zip([1, None], left_at, strict=True):
-        level_time = await dao.level_time.get_current_level_time(gryffindor, started_game)
+        [level_time] = (await dao.level_time.get_position(gryffindor, started_game)).branches
         await GamePlayerDaoImpl(dao).level_up(
             gryffindor, level_time, started_game, level_number, at
         )

@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Protocol
 
 from shvatka.core.interfaces.dal.base import Committer
-from shvatka.core.interfaces.dal.level_times import LevelByTeamGetter
+from shvatka.core.interfaces.dal.level_times import TeamPositionGetter
 from shvatka.core.interfaces.dal.organizer import GameOrgsGetter
 from shvatka.core.interfaces.dal.team import TeamByIdGetter
 from shvatka.core.interfaces.dal.waiver import WaiverChecker
@@ -23,7 +23,7 @@ class GamePreparer(GameOrgsGetter, Protocol):
 
 
 class GamePlayerDao(
-    Committer, WaiverChecker, GameOrgsGetter, LevelByTeamGetter, TeamByIdGetter, Protocol
+    Committer, WaiverChecker, GameOrgsGetter, TeamPositionGetter, TeamByIdGetter, Protocol
 ):
     async def lock_team_progress(self, team: dto.Team, game: dto.Game) -> None:
         """Wait until no other transaction is moving the team through the game.
@@ -46,13 +46,7 @@ class GamePlayerDao(
     async def get_played_teams(self, game: dto.Game) -> Iterable[dto.Team]:
         raise NotImplementedError
 
-    async def is_team_finished(self, team: dto.Team, game: dto.FullGame) -> bool:
-        raise NotImplementedError
-
     async def is_all_team_finished(self, game: dto.FullGame) -> bool:
-        raise NotImplementedError
-
-    async def get_current_level(self, team: dto.Team, game: dto.Game) -> dto.Level:
         raise NotImplementedError
 
     async def get_correct_typed_keys(

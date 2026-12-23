@@ -38,9 +38,8 @@ class LevelTimesGetter(Protocol):
         raise NotImplementedError
 
 
-class LevelByTeamGetter(Protocol):
-    async def get_current_level_time(self, team: dto.Team, game: dto.Game) -> dto.LevelTime:
-        """The latest level of the team; a finished team has already left it."""
+class TeamPositionGetter(Protocol):
+    async def get_position(self, team: dto.Team, game: dto.Game) -> dto.Position:
         raise NotImplementedError
 
 

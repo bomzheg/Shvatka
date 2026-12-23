@@ -266,25 +266,32 @@ class GamePlayBaseInteractor:
         input_container: InputContainer,
         team: dto.Team,
         game: dto.FullGame,
+        previous: dto.Position,
     ) -> ShowTasks:
+        """
+        :param previous: the team's position before the level up
+        """
         tasks = ShowTasks()
-        if await self.dao.is_team_finished(team, game):
+        position = await self.dao.get_position(team, game)
+        if position.is_finished:
             # two teams finishing at once must not both see the other one still playing
             await self.dao.lock_game_progress(game)
             tasks.view.append(GameFinished(team=team, input_container=input_container))
             if await self.dao.is_all_team_finished(game):
                 tasks.extend(await self.all_teams_finished(game))
             return tasks
-        return await self.process_plain_level_up(team, game)
+        for branch in position.opened_since(previous):
+            tasks.extend(await self.process_opened_level(team, game, branch))
+        return tasks
 
-    async def process_plain_level_up(
+    async def process_opened_level(
         self,
         team: dto.Team,
         game: dto.FullGame,
+        lt: dto.LevelTime,
     ) -> ShowTasks:
         tasks = ShowTasks()
-        next_level = await self.dao.get_current_level(team, game)
-        lt = await self.dao.get_current_level_time(team, game)
+        next_level = game.levels[lt.level_number]
 
         tasks.view.append(SendPuzzle(team=team, level=next_level))
         await schedule_first_hint(
@@ -339,6 +346,7 @@ class CheckKeyInteractor(GamePlayBaseInteractor):
         # until the commit below, no other key or timer of this team is processed:
         # each of them has to see the level this one may have moved the team to
         await self.dao.lock_team_progress(team, game)
+        position = await self.dao.get_position(team, game)
         new_key = await self.key_processor.check_key(key=key, player=player, team=team, now=now)
         if new_key is None:
             return []
@@ -349,6 +357,7 @@ class CheckKeyInteractor(GamePlayBaseInteractor):
                     input_container=input_container,
                     team=team,
                     game=game,
+                    previous=position,
                 )
             )
         # nothing is shown until this lands: until now the tasks are only a list
@@ -396,7 +405,7 @@ class GamePlayTimerInteractor(GamePlayBaseInteractor):
         game = await self.current_game.get_required_full_game()
         # held until the commit below, as for a typed key
         await self.dao.lock_team_progress(team, game)
-        level_time = await self.dao.get_current_level_time(team, game)
+        position = await self.dao.get_position(team, game)
         effects_list = await self.processor.process(
             team=team,
             now=now,
@@ -409,6 +418,7 @@ class GamePlayTimerInteractor(GamePlayBaseInteractor):
             )
             return
 
+        level_time = await self.dao.get_level_time_by_id(started_level_time_id, team, game)
         tasks = ShowTasks()
         level_up_effect: action.Effects | None = None
         last_event: dto.GameEvent | None = None
@@ -432,6 +442,7 @@ class GamePlayTimerInteractor(GamePlayBaseInteractor):
                     input_container=input_container,
                     team=team,
                     game=game,
+                    previous=position,
                 )
             )
         await self.dao.commit()

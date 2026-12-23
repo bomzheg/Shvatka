@@ -587,7 +587,11 @@ class GamePlayDaoImpl(GamePlayDao):
                 player=player,
                 text="игрок не заявлен на игру, но пытается участвовать",
             )
-        level_time = await self.dao.level_time.get_current_level_time(team, game)
+        level_times = await self.dao.level_time.get_team_level_times(team, game)
+        if not level_times:
+            raise exceptions.TeamCurrentLevelNotFound(team=team, game=game)
+        # the response holds one level; a finished team is shown the last one it left
+        level_time = level_times[-1]
         self.cache[user_id].level_time = level_time
         return level_time
 

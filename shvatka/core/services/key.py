@@ -40,23 +40,12 @@ class KeyProcessor:
         now: datetime,
     ) -> dto.InsertedKey | None:
         game = await self.current_game.get_required_full_game()
-        level_time = await self.dao.get_current_level_time(team, game)
-        if level_time.finished_at is not None:
+        position = await self.dao.get_position(team, game)
+        if position.is_finished:
             # a routed key of the last level would bring the team back into the game
             raise exceptions.TeamAlreadyFinished(team=team, game=game, player=player)
-        lvl = await self.dao.get_current_level(team, game)
-        correct_keys = await self.dao.get_correct_typed_keys(
-            level_time=level_time, game=game, team=team
-        )
-        all_typed = await self.dao.get_team_typed_keys(game, team, level_time=level_time)
-        state = action.InMemoryKeyStateHolder(
-            typed_correct=correct_keys,
-            all_typed={k.text for k in all_typed},
-        )
-        decision = lvl.scenario.check(
-            action_=action.TypedKeyAction(key=key),
-            state=state,
-        )
+        level_time, decision = await self.check_position(key, team, game, position)
+        lvl = game.levels[level_time.level_number]
         if not isinstance(decision, action.TypedKeyDecision):
             # a key the level knows is always the level's (SHEP-0020).
             # A level without key conditions (only timers) decides nothing
@@ -90,7 +79,7 @@ class KeyProcessor:
                     game=game,
                     next_level_number=await define_next_level(
                         dao=self.dao,
-                        game=await self.current_game.get_required_full_game(),
+                        game=game,
                         level=lvl,
                         level_name=decision.effects.next_level,
                     ),
@@ -106,6 +95,37 @@ class KeyProcessor:
         else:
             logger.warning("impossible key decision here is %s", type(decision))
             return None
+
+    async def check_position(
+        self,
+        key: str,
+        team: dto.Team,
+        game: dto.FullGame,
+        position: dto.Position,
+    ) -> tuple[dto.LevelTime, action.Decision]:
+        """The branch whose level knows the key; a key no level knows goes to the first one."""
+        decisions = []
+        for branch in position.branches:
+            decision = await self.check_level(key, team, game, branch)
+            if isinstance(decision, action.TypedKeyDecision):
+                return branch, decision
+            decisions.append((branch, decision))
+        return decisions[0]
+
+    async def check_level(
+        self, key: str, team: dto.Team, game: dto.FullGame, level_time: dto.LevelTime
+    ) -> action.Decision:
+        correct_keys = await self.dao.get_correct_typed_keys(
+            level_time=level_time, game=game, team=team
+        )
+        all_typed = await self.dao.get_team_typed_keys(game, team, level_time=level_time)
+        return game.levels[level_time.level_number].scenario.check(
+            action_=action.TypedKeyAction(key=key),
+            state=action.InMemoryKeyStateHolder(
+                typed_correct=correct_keys,
+                all_typed={k.text for k in all_typed},
+            ),
+        )
 
     async def check_game_wide(
         self,
@@ -190,28 +210,22 @@ class TimerProcessor:
         started_level_time_id: int,
     ) -> list[action.Effects]:
         game = await self.current_game.get_required_full_game()
-        current_level_time = await self.dao.get_current_level_time(team, game)
-        if current_level_time.finished_at is not None:
-            logger.warning("team %s is finished, so no timer actions", team.id)
+        position = await self.dao.get_position(team, game)
+        level_time = position.get_branch(started_level_time_id)
+        if level_time is None:
+            logger.info("team %s has left lt %s, so no timer", team.id, started_level_time_id)
             return []
-        lvl = await self.dao.get_current_level(team=team, game=game)
-        started_level_time: dto.LevelTime = await self.dao.get_level_time_by_id(
-            id_=started_level_time_id,
-            team=team,
-            game=game,
-        )
+        lvl = game.levels[level_time.level_number]
         decision = lvl.scenario.check(
             action_=action.LevelTimerAction(now=now),
             state=action.InMemoryTimerStateHolder(
                 started_level_time_id=started_level_time_id,
-                current_level_time_id=current_level_time.id,
+                current_level_time_id=level_time.id,
                 applied_effects=[
                     e.effects
-                    for e in await self.dao.get_team_level_events(
-                        team=team, level_time=started_level_time
-                    )
+                    for e in await self.dao.get_team_level_events(team=team, level_time=level_time)
                 ],
-                started_at=started_level_time.start_at,
+                started_at=level_time.start_at,
             ),
         )
         logger.debug("found decision %s %s", type(decision), decision)
@@ -219,20 +233,20 @@ class TimerProcessor:
             await self.find_and_process_level_up_if_needed(
                 team,
                 lvl,
-                current_level_time,
+                level_time,
                 [decision.effects],
                 now=now,
-                started_at=started_level_time.start_at,
+                started_at=level_time.start_at,
             )
             return [decision.effects]
         elif isinstance(decision, action.MultipleEffectsDecision):
             await self.find_and_process_level_up_if_needed(
                 team,
                 lvl,
-                current_level_time,
+                level_time,
                 decision.effects,
                 now=now,
-                started_at=started_level_time.start_at,
+                started_at=level_time.start_at,
             )
             logger.debug("found multiple effects %s", decision.effects)
             return decision.effects

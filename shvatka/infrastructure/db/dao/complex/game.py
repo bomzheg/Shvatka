@@ -571,9 +571,7 @@ class GamePlayDaoImpl(GamePlayDao):
         game = await self.current_game.get_required_game()
         team = await identity.get_required_team()
         position = dto.Position.from_level_times(level_times)
-        # a finished team still sees the keys of the last level it left
-        shown = position.branches or level_times[-1:]
-        return await self.dao.key_time.get_team_inserted_keys(game, team, shown)
+        return await self.dao.key_time.get_team_inserted_keys(game, team, position.branches)
 
     async def get_level_times(self, identity: IdentityProvider) -> list[dto.LevelTime]:
         """Every level time of the player's team, refused to a player without a waiver."""

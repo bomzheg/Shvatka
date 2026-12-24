@@ -431,8 +431,7 @@ async def test_finished_team_has_passed_its_last_level(
 
     assert current["is_finished"] is True
     assert current["branches"] == []
-    # the log keeps the keys of the last level the team left
-    assert [key["text"] for key in current["typed_keys"]] == ["SHLAST"]
+    assert current["typed_keys"] == []
     assert [level["level_number"] for level in passed["levels"]] == [0, 1]
 
 

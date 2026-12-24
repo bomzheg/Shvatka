@@ -14,7 +14,13 @@ from shvatka.core.games.adapters import (
     MyGamesReader,
 )
 from shvatka.core.games.drafts import DraftWrite, GameDraft
-from shvatka.core.games.dto import CurrentHintsOnly, Event, PassedLevelHints, PassedLevels
+from shvatka.core.games.dto import (
+    BranchHints,
+    CurrentHintsOnly,
+    Event,
+    PassedLevelHints,
+    PassedLevels,
+)
 from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.complex import GamePackager
 from shvatka.core.interfaces.dal.game import (
@@ -511,7 +517,7 @@ class GameFilesGetterImpl(IsGameFileMixin, GameFileReader):
 
 @dataclass(kw_only=True, slots=True)
 class CacheItem:
-    level_time: dto.LevelTime | None = None
+    level_times: list[dto.LevelTime] | None = None
 
 
 @dataclass(kw_only=True, slots=True)
@@ -522,33 +528,26 @@ class GamePlayDaoImpl(GamePlayDao):
 
     async def get_current_hints(self, identity: IdentityProvider) -> CurrentHintsOnly:
         game = await self.current_game.get_required_full_game()
-        level_time = await self.get_level_time(identity)
-        if level_time.finished_at is not None:
-            is_finished = True
-            hints_ = []
-            is_last_hint_shown = False
-        else:
-            is_finished = False
-            level = await self.dao.level.get_by_number(game, level_time.level_number)
-            td = datetime.now(tz=tz_utc) - level_time.start_at
-            hints_ = level.get_hints_for_timedelta(td)
-            is_last_hint_shown = level.is_last_hint_shown(len(hints_))
-        return CurrentHintsOnly(
-            hints=hints_,
-            level_number=level_time.level_number,
-            game_id=game.id,
-            started_at=level_time.start_at,
-            level_time_id=level_time.id,
-            is_finished=is_finished,
-            is_last_hint_shown=is_last_hint_shown,
-        )
+        position = dto.Position.from_level_times(await self.get_level_times(identity))
+        now = datetime.now(tz=tz_utc)
+        branches: list[BranchHints] = []
+        for level_time in position.branches:
+            level = game.levels[level_time.level_number]
+            shown = level.get_hints_for_timedelta(now - level_time.start_at)
+            branches.append(
+                BranchHints(
+                    level_number=level_time.level_number,
+                    level_time_id=level_time.id,
+                    started_at=level_time.start_at,
+                    hints=shown,
+                    is_last_hint_shown=level.is_last_hint_shown(len(shown)),
+                )
+            )
+        return CurrentHintsOnly(game_id=game.id, branches=branches)
 
     async def get_passed_levels(self, identity: IdentityProvider) -> PassedLevels:
         game = await self.current_game.get_required_full_game()
-        team = await identity.get_required_team()
-        # resolving the current level time checks the waiver
-        await self.get_level_time(identity)
-        level_times = await self.dao.level_time.get_team_level_times(team, game)
+        level_times = await self.get_level_times(identity)
         passed: list[PassedLevelHints] = []
         for level_time in level_times:
             if level_time.finished_at is None:
@@ -568,15 +567,17 @@ class GamePlayDaoImpl(GamePlayDao):
         return PassedLevels(game_id=game.id, levels=passed)
 
     async def get_team_typed_keys(self, identity: IdentityProvider) -> list[dto.InsertedKey]:
-        level_time = await self.get_level_time(identity)
+        level_times = await self.get_level_times(identity)
         game = await self.current_game.get_required_game()
         team = await identity.get_required_team()
-        return await self.dao.key_time.get_team_inserted_keys(game, team, level_time)
+        position = dto.Position.from_level_times(level_times)
+        return await self.dao.key_time.get_team_inserted_keys(game, team, position.branches)
 
-    async def get_level_time(self, identity: IdentityProvider) -> dto.LevelTime:
+    async def get_level_times(self, identity: IdentityProvider) -> list[dto.LevelTime]:
+        """Every level time of the player's team, refused to a player without a waiver."""
         user_id = await identity.get_required_user_db_id()
-        if (level_time := self.cache.setdefault(user_id, CacheItem()).level_time) is not None:
-            return level_time
+        if (level_times := self.cache.setdefault(user_id, CacheItem()).level_times) is not None:
+            return level_times
         player = await identity.get_required_player()
         team = await identity.get_required_team()
         game = await self.current_game.get_required_game()
@@ -590,10 +591,8 @@ class GamePlayDaoImpl(GamePlayDao):
         level_times = await self.dao.level_time.get_team_level_times(team, game)
         if not level_times:
             raise exceptions.TeamCurrentLevelNotFound(team=team, game=game)
-        # the response holds one level; a finished team is shown the last one it left
-        level_time = level_times[-1]
-        self.cache[user_id].level_time = level_time
-        return level_time
+        self.cache[user_id].level_times = level_times
+        return level_times
 
     async def check_waivers(self, identity: IdentityProvider) -> bool:
         return await self.current_game.is_player_played(identity)

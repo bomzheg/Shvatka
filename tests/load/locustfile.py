@@ -240,7 +240,7 @@ class PlayerUser(ShvatkaUser):
     def refresh_level(self) -> None:
         level = self.read("/games/running/level/current", name="/games/running/level/current")
         if level:
-            self.file_guids = collect_guids(level.get("hints"), [])
+            self.file_guids = collect_guids(level.get("branches"), [])
 
     @task(100)
     def unread_count(self) -> None:
@@ -478,7 +478,10 @@ class KeySubmittingUser(ShvatkaUser):
         if not level:
             self.level_number, self.safe_correct, self.other_level_keys = None, [], []
             return
-        self.level_number = level.get("level_number")
+        branches = level.get("branches") or []
+        # the key plan knows one level at a time: with several open, the keys of one
+        # would be sent as wrong keys of another and could complete it
+        self.level_number = branches[0]["level_number"] if len(branches) == 1 else None
         typed = {key["text"] for key in level.get("typed_keys", ()) if key.get("type_") != "wrong"}
         self.safe_correct = plan_safe_keys(self.level_number, typed)
         self.other_level_keys = keys_of_other_levels(self.level_number)

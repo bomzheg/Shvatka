@@ -87,7 +87,10 @@ class KeyProcessor:
                 )
 
             return dto.InsertedKey.from_key_time(
-                saved_key, is_level_up, parsed_key=decision_to_parsed_key(decision)
+                saved_key,
+                level_time_id=level_time.id,
+                is_level_up=is_level_up,
+                parsed_key=decision_to_parsed_key(decision),
             )
         elif isinstance(decision, action.NotImplementedActionDecision):
             logger.warning("impossible key decision here cant be not implemented")

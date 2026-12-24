@@ -18,7 +18,7 @@ from shvatka.api.games import responses as game_responses
 from shvatka.api.shared import responses
 from shvatka.common.factory import REQUIRED_GAME_RECIPES
 from shvatka.core.interfaces.nursery import Nursery
-from shvatka.core.models import dto
+from shvatka.core.models import dto, enums
 from shvatka.core.models.dto import action, hints, scn
 from shvatka.core.models.enums import GameStatus
 from shvatka.core.models.enums.org_permission import OrgPermission
@@ -251,7 +251,8 @@ async def test_game_hints(
     )
     assert resp.status_code == 200
     resp_json = resp.json()
-    assert resp_json["hints"] == [
+    [branch] = resp_json["branches"]
+    assert branch["hints"] == [
         {
             "hint": [
                 {"link_preview": None, "text": "загадка", "type": "text"},
@@ -272,11 +273,12 @@ async def test_game_hints(
             "time": 2,
         },
     ]
-    assert resp_json["level_number"] == 0
+    assert branch["level_number"] == 0
+    assert branch["level_time_id"] == level_time.id
     assert resp_json["game_id"] == started_game.id
-    assert resp_json["level_time_id"] == level_time.id
+    assert resp_json["is_finished"] is False
     # the level has four hints (0, 2, 4, 6 min.), two of them are out so far
-    assert resp_json["is_last_hint_shown"] is False
+    assert branch["is_last_hint_shown"] is False
 
 
 @pytest.mark.asyncio
@@ -306,9 +308,52 @@ async def test_game_last_hint_shown(
     )
 
     assert resp.status_code == 200
-    resp_json = resp.json()
-    assert [hint["time"] for hint in resp_json["hints"]] == [0, 2, 4, 6]
-    assert resp_json["is_last_hint_shown"] is True
+    [branch] = resp.json()["branches"]
+    assert [hint["time"] for hint in branch["hints"]] == [0, 2, 4, 6]
+    assert branch["is_last_hint_shown"] is True
+
+
+@pytest.mark.asyncio
+async def test_every_open_level_is_shown(
+    client: AsyncClient,
+    auth: AuthProperties,
+    harry: dto.Player,
+    gryffindor: dto.Team,
+    started_game: dto.FullGame,
+    dao: HolderDao,
+):
+    await dao.level_time.delete_all()
+    now = datetime.now(tz=tz_utc)
+    branches = [
+        await dao.level_time.set_to_level(
+            gryffindor, started_game, number, at=now - timedelta(minutes=minutes)
+        )
+        for number, minutes in ((0, 3), (1, 1))
+    ]
+    for branch, key in zip(branches, ("SHONE", "SHTWO"), strict=True):
+        await dao.key_time.save_key(
+            key=key,
+            team=gryffindor,
+            level_time=branch,
+            game=started_game,
+            player=harry,
+            type_=enums.KeyType.wrong,
+            is_duplicate=False,
+        )
+    await dao.commit()
+    cookies = {"Authorization": "Bearer " + auth.create_user_token(harry).access_token}
+
+    current = (await client.get("/games/running/level/current", cookies=cookies)).json()
+
+    assert current["is_finished"] is False
+    assert [
+        (branch["level_time_id"], branch["level_number"], [h["time"] for h in branch["hints"]])
+        for branch in current["branches"]
+    ] == [(branches[0].id, 0, [0, 2]), (branches[1].id, 1, [0, 1])]
+    assert {(key["text"], key["level_time_id"]) for key in current["typed_keys"]} == {
+        ("SHONE", branches[0].id),
+        ("SHTWO", branches[1].id),
+    }
 
 
 @pytest.mark.asyncio
@@ -367,6 +412,16 @@ async def test_finished_team_has_passed_its_last_level(
     dao: HolderDao,
 ):
     await level_up(gryffindor, started_game, 1, dao)
+    [last] = (await dao.level_time.get_position(gryffindor, started_game)).branches
+    await dao.key_time.save_key(
+        key="SHLAST",
+        team=gryffindor,
+        level_time=last,
+        game=started_game,
+        player=harry,
+        type_=enums.KeyType.simple,
+        is_duplicate=False,
+    )
     await level_up(gryffindor, started_game, None, dao)
     await dao.commit()
     cookies = {"Authorization": "Bearer " + auth.create_user_token(harry).access_token}
@@ -375,7 +430,8 @@ async def test_finished_team_has_passed_its_last_level(
     passed = (await client.get("/games/running/level/passed", cookies=cookies)).json()
 
     assert current["is_finished"] is True
-    assert current["hints"] == []
+    assert current["branches"] == []
+    assert current["typed_keys"] == []
     assert [level["level_number"] for level in passed["levels"]] == [0, 1]
 
 

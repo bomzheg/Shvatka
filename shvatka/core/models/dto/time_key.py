@@ -22,6 +22,7 @@ class KeyTime:
 
 @dataclass(frozen=True)
 class InsertedKey(KeyTime):
+    level_time_id: int
     level_up: bool
     parsed_key: ParsedKey
 
@@ -29,7 +30,9 @@ class InsertedKey(KeyTime):
         return self.level_up or self.parsed_key.effect.level_up
 
     @classmethod
-    def from_key_time(cls, key_time: KeyTime, is_level_up: bool, parsed_key: ParsedKey) -> Self:
+    def from_key_time(
+        cls, key_time: KeyTime, level_time_id: int, is_level_up: bool, parsed_key: ParsedKey
+    ) -> Self:
         return cls(
             text=key_time.text,
             type_=key_time.type_,
@@ -37,6 +40,7 @@ class InsertedKey(KeyTime):
             at=key_time.at,
             level_number=key_time.level_number,
             player=key_time.player,
+            level_time_id=level_time_id,
             level_up=is_level_up,
             team=key_time.team,
             parsed_key=parsed_key,

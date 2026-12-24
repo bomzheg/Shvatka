@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Protocol
 
@@ -82,15 +82,29 @@ class GamePlayerDao(
     ) -> list[dto.KeyTime]:
         raise NotImplementedError
 
-    async def level_up(
-        self,
-        team: dto.Team,
-        level_time: dto.LevelTime,
-        game: dto.Game,
-        next_level_number: int | None,
-        at: datetime,
+    async def close_branch(self, level_time: dto.LevelTime, at: datetime) -> None:
+        raise NotImplementedError
+
+    async def open_branch(
+        self, team: dto.Team, game: dto.Game, level_number: int, lane: int, at: datetime
+    ) -> dto.LevelTime:
+        raise NotImplementedError
+
+    async def nominate(
+        self, level_time: dto.LevelTime, targets: Sequence[int | None], at: datetime
     ) -> None:
-        """Leave ``level_time`` for the next level; None is the finish."""
+        """Remember where the closed branch points at; None is the finish."""
+        raise NotImplementedError
+
+    async def get_pending_nominations(
+        self, team: dto.Team, game: dto.Game
+    ) -> list[dto.Nomination]:
+        """The oldest ones first."""
+        raise NotImplementedError
+
+    async def discharge(
+        self, nominations: Sequence[dto.Nomination], opened: dto.LevelTime | None, at: datetime
+    ) -> None:
         raise NotImplementedError
 
     async def finish(self, game: dto.Game) -> None:

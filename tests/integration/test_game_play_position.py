@@ -1,12 +1,17 @@
 """A team on several levels at once (SHEP-0004). No scenario can put it there yet."""
 
+from datetime import timedelta
+
 import pytest
+from sqlalchemy import select
 
 from shvatka.core.games.interactors import CheckKeyInteractor
+from shvatka.core.games.routing import LevelLeaver
 from shvatka.core.models import dto
 from shvatka.core.services.game_stat import get_game_spy
 from shvatka.core.services.key import KeyProcessor
 from shvatka.core.views.game import InputContainer
+from shvatka.infrastructure.db import models
 from shvatka.infrastructure.db.dao.complex.game_play import GamePlayerDaoImpl
 from shvatka.infrastructure.db.dao.complex.level_times import GameStatImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
@@ -94,3 +99,38 @@ async def test_spy_shows_every_open_branch(
     spy = await get_game_spy(game, game.author, GameStatImpl(dao))
 
     assert [lt.level_number for lt in spy if lt.team.id == gryffindor.id] == [0, 2]
+
+
+@pytest.mark.asyncio
+async def test_join_opens_once_the_last_branch_is_closed(
+    dao: HolderDao,
+    check_dao: HolderDao,
+    gryffindor: dto.Team,
+    started_routed_game: dto.FullGame,
+):
+    game = started_routed_game
+    [first] = (await dao.level_time.get_position(gryffindor, game)).branches
+    second = await dao.level_time.set_to_level(gryffindor, game, 1, at=first.start_at, lane=1)
+    leave = LevelLeaver(GamePlayerDaoImpl(dao))
+    second_left, first_left = (first.start_at + timedelta(minutes=m) for m in (20, 50))
+
+    await leave(gryffindor, second, game, [2], at=second_left)
+    await dao.commit()
+
+    position = await check_dao.level_time.get_position(gryffindor, game)
+    assert [branch.id for branch in position.branches] == [first.id]
+    [waiting] = await check_dao.nomination.get_pending(gryffindor, game)
+    assert (waiting.level_number, waiting.lane, waiting.nominated_at) == (2, 1, second_left)
+    await check_dao.session.rollback()
+
+    await leave(gryffindor, first, game, [2], at=first_left)
+    await dao.commit()
+
+    [joined] = (await check_dao.level_time.get_position(gryffindor, game)).branches
+    assert (joined.level_number, joined.lane, joined.start_at) == (2, 0, first_left)
+    assert await check_dao.nomination.get_pending(gryffindor, game) == []
+    rows = (await check_dao.session.scalars(select(models.Nomination))).all()
+    assert {(row.level_time_id, row.discharged_at, row.opened_level_time_id) for row in rows} == {
+        (second.id, first_left, joined.id),
+        (first.id, first_left, joined.id),
+    }

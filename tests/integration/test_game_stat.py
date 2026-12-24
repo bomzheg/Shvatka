@@ -3,6 +3,7 @@ from itertools import pairwise
 
 import pytest
 
+from shvatka.core.games.routing import LevelLeaver
 from shvatka.core.models import dto
 from shvatka.core.services.game_stat import (
     get_game_spy,
@@ -126,8 +127,8 @@ async def test_level_up_closes_the_level_it_leaves(
     left_at = [first.start_at + timedelta(minutes=m) for m in (10, 25)]
     for level_number, at in zip([1, None], left_at, strict=True):
         [level_time] = (await dao.level_time.get_position(gryffindor, started_game)).branches
-        await GamePlayerDaoImpl(dao).level_up(
-            gryffindor, level_time, started_game, level_number, at
+        await LevelLeaver(GamePlayerDaoImpl(dao))(
+            gryffindor, level_time, started_game, [level_number], at
         )
     await dao.commit()
 

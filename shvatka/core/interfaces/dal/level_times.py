@@ -46,3 +46,6 @@ class TeamPositionGetter(Protocol):
 class TeamLevelsMerger(Protocol):
     async def replace_team_levels(self, primary: dto.Team, secondary: dto.Team):
         raise NotImplementedError
+
+    async def replace_team_nominations(self, primary: dto.Team, secondary: dto.Team) -> None:
+        raise NotImplementedError

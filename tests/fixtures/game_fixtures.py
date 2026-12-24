@@ -7,6 +7,7 @@ import pytest_asyncio
 from adaptix import Retort
 from dishka import AsyncContainer
 
+from shvatka.core.games.routing import LevelLeaver
 from shvatka.core.interfaces.clients.file_storage import FileGateway
 from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.waiver import GameWaiversGetter
@@ -29,8 +30,8 @@ async def level_up(
     team: dto.Team, game: dto.FullGame, next_level_number: int | None, dao: HolderDao
 ) -> None:
     [level_time] = (await dao.level_time.get_position(team, game)).branches
-    await GamePlayerDaoImpl(dao).level_up(
-        team, level_time, game, next_level_number, at=datetime.now(tz_utc)
+    await LevelLeaver(GamePlayerDaoImpl(dao))(
+        team, level_time, game, [next_level_number], at=datetime.now(tz_utc)
     )
 
 

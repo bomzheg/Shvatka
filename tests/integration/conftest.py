@@ -81,6 +81,7 @@ async def clear_data(dao: HolderDao):
     await dao.key_time.delete_all()
     await dao.timers.delete_all()
     await dao.events.delete_all()
+    await dao.nomination.delete_all()
     await dao.level_time.delete_all()
     await dao.game_draft.delete_all()
     await dao.game.delete_all()

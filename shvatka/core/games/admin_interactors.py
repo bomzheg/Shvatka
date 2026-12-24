@@ -172,6 +172,7 @@ class AdminChangeGameStatusInteractor:
         await self.dao.delete_timers(level_time_ids)
         await self.dao.delete_typed_keys(game)
         await self.dao.delete_events(game)
+        await self.dao.delete_nominations(game)
         await self.dao.delete_level_times(game)
         logger.warning(
             "admin %s purged the run of game %s (%s level times)",

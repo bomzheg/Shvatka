@@ -5,9 +5,9 @@
 |===
 | SHEP | 0004
 | Title | Parallel levels
-| Status | `Draft` — the model is agreed in issue #217; phase 1 is implemented, phase 2 is in review
+| Status | `Draft` — the model is agreed in issue #217; phases 1 and 2 are implemented, phase 3 is in progress
 | Created | 2026-08-12
-| Updated | 2026-12-23
+| Updated | 2026-12-24
 | Related | issue #217, PR #320, SHEP-0017, SHEP-0020, SHEP-0021
 |===
 
@@ -16,7 +16,7 @@
 A team can work several levels at once. Its position stops being "the level it
 is on" and becomes *a set of open branches*; a branch that closes points at a
 target — another level, or the finish — and *a target opens when no open branch
-can still reach it*. A target outlives the branch that pointed at it, which is
+and no other waiting target can still reach it*. A target outlives the branch that pointed at it, which is
 what joins two branches back into one. The finish is an ordinary target, which
 is what makes the two motivating mechanics one mechanism instead of two.
 
@@ -165,7 +165,7 @@ A closing branch *points at a target* — a level, or the finish.
 
 [quote]
 ____
-A target opens when no open branch can still reach it.
+A target opens when no open branch and no other nominated target can still reach it.
 ____
 
 That single rule covers every chain case, with no author-facing flag:
@@ -229,7 +229,12 @@ open it. The rule is evaluated only over *nominated* targets:
 
 * a closing branch *nominates* its target;
 * the nomination is *discharged* — the target opens, as one new branch — as soon
-  as no open branch can still reach it;
+  as no open branch and no other nominated target can still reach it. A nominated
+  target is a branch the team is about to have, so it holds a join just as an open
+  one does (shape 4);
+* a target the team already has open opens nothing: the closing branch merges into
+  the open one, its nomination is discharged by that level time. Without cycles the
+  rule above never lets it happen, a fork that keeps its parent can;
 * two branches nominating the same level nominate it once. `6` opens once, as a
   single `levels_times` row, whichever arm closes last.
 
@@ -287,15 +292,17 @@ just as hard as a direct pointer does.
 
 The team closes 5a, nominating 6, which waits because 5b names it. Then on 5b it
 submits the *second* key. Branch 5b closes and nominates 7. The position is now
-empty, so both nominations discharge: 7 opens — and *so does 6*, because 5a's
-nomination is still in the set and nothing can reach 6 any more. The team lands
-on `{6, 7}`.
+empty, and what happens depends on where 6 and 7 lead:
+
+* *6 leads to 7* (5a → 6 → 7, 5b → 6 or 7): 7 is held by the nominated 6. The team
+  lands on `{6}` and joins on 7 after it. 5b's second key lets its own arm skip 6,
+  not the team;
+* *7 leads to 6*: the same the other way round, `{7}` and then 6;
+* *neither leads to the other*: both open, `{6, 7}`, each on its way to a later join
+  or to the finish.
 
 Taking the other exit does not retract the sibling's nomination; this model has
-no cancellation. If the author meant "the second key skips 6 entirely", the
-shape does not express it — see the open question below. If 7's own chain leads
-back to 6, the outcome differs again: 6 stays held until that chain closes, and
-joins there instead.
+no cancellation, and none is planned for now.
 
 *5. The finish.* `next_level: []` nominates the finish, and discharge is the same
 computation. So a team is finished exactly when its last branch closes and no
@@ -374,7 +381,8 @@ uniqueness *within* a level. With parallel branches that is no longer enough:
   mistyped join looks like. Warn, do not refuse;
 * *an arm that can leave a sibling's join* — shape 4. Statically detectable: an
   exit of one arm that reaches no target nominated by another arm. Warn, because
-  the outcome (both targets open at once) is rarely the picture the author had;
+  the outcome (both targets open at once, when neither leads to the other) is rarely
+  the picture the author had;
 * *barrier reachability* — refuse, or at least warn about, a target sitting
   behind a cycle such that it can never satisfy the rule.
 
@@ -564,11 +572,15 @@ and 2 change no behaviour — the set always has one element — so they can lan
 
 | 2
 | API returns a list of branches; the web renders each of them
+| ✅ done
+
+| 3
+| `lane` (0 for every existing row), the `nominations` table and the target rule in
+  the engine. No scenario can fork yet, so it changes no behaviour
 | 🔍 in review
 
 | 3
-| `lane` (0 for every existing row) and the `nominations` table. Fork and the target
-  rule: `next_level` as a list, `level_up` means "close the branch", the finish as a
+| Fork: `next_level` as a list, `level_up` means "close the branch", the finish as a
   target. Rename `from_1_to_2` → `from_0_to_1`, scenario
   version 1 → 2. Web handles two or more; the bot gets prefixes
 | ⏳ not started
@@ -595,19 +607,17 @@ and 2 change no behaviour — the set always has one element — so they can lan
   phase 3, and until then branches come in the order they were opened. `name_id`
   can give a location away, so it waits for the open question about branch names.
 
+* *Nominated targets hold other targets too.* The rule used to count open branches
+  only, which in shape 4 opened a level together with one that leads to it.
+* *A branch carries no slot id.* `lane` is enough for chains; the pool modes will add
+  their own field if they need one.
+
 == Open questions
 
-* *Nominations cannot be retracted.* Shape 4 lands the team on both targets.
-  Keep that as the semantics and warn in validation, or give an arm a way to
-  cancel a sibling's nomination — which needs the notion of a fork group, the
-  thing the <<alternatives,level container>> alternative was rejected for? Needs
-  an answer before phase 3 freezes the model.
-* *Discharging onto a level that is already open.* A cycle, or two nominations
-  separated in time, can discharge onto a level the team currently has open.
-  A second branch on the same level means two hint timelines and colliding keys,
-  so the proposal is that it is a no-op — but it has to be decided, not assumed.
-* *Cycles plus barriers can deadlock.* Refuse such scenarios in validation, or
-  detect at runtime and force the target open? Needs an answer before phase 4.
+* *Cycles plus barriers can deadlock.* The engine never leaves a team without a
+  level: when nothing is open and the nominated levels only wait for each other, it
+  opens the one nominated first and logs a warning. Should validation refuse such
+  scenarios too? Needs an answer before phase 4.
 * *Does barrier waiting time count?* Proposal: yes. The total is wall-clock so it
   counts automatically, and anything else invites racing to the barrier. Either
   way `nominations` records it per target.
@@ -618,6 +628,3 @@ and 2 change no behaviour — the set always has one element — so they can lan
 * *A hint scheduled for a branch closed by a barrier* — the `lt_id` check
   suppresses it, which is right; confirm the same holds for a branch that closed
   while waiting.
-* *Does the pool family need branches to carry a slot identity?* Worth checking
-  before phase 3 freezes the model, since штурм and своя игра are the reason it
-  must scale to N branches rather than two.

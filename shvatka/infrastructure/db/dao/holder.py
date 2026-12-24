@@ -17,6 +17,7 @@ from .rdb import (
     LevelDao,
     LevelFileDao,
     LevelTimeDao,
+    NominationDao,
     OrganizerDao,
     PlayerDao,
     SeasonChangeDao,
@@ -54,6 +55,7 @@ class HolderDao:
         self.level = LevelDao(self.session, clock=clock)
         self.level_file = LevelFileDao(self.session, clock=clock)
         self.level_time = LevelTimeDao(self.session, clock=clock)
+        self.nomination = NominationDao(self.session, clock=clock)
         self.key_time = KeyTimeDao(self.session, clock=clock)
         self.organizer = OrganizerDao(self.session, clock=clock)
         self.player = PlayerDao(self.session, clock=clock)

@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -125,22 +125,30 @@ class GamePlayerDaoImpl(GamePlayerDao):
     ) -> list[dto.KeyTime]:
         return await self.dao.key_time.get_team_typed_keys(game, team, level_time)
 
-    async def level_up(
-        self,
-        team: dto.Team,
-        level_time: dto.LevelTime,
-        game: dto.Game,
-        next_level_number: int | None,
-        at: datetime,
-    ) -> None:
+    async def close_branch(self, level_time: dto.LevelTime, at: datetime) -> None:
         await self.dao.level_time.set_finished(level_time, at=at)
-        if next_level_number is not None:
-            await self.dao.level_time.set_to_level(
-                team=team,
-                game=game,
-                level_number=next_level_number,
-                at=at,
-            )
+
+    async def open_branch(
+        self, team: dto.Team, game: dto.Game, level_number: int, lane: int, at: datetime
+    ) -> dto.LevelTime:
+        return await self.dao.level_time.set_to_level(
+            team=team, game=game, level_number=level_number, at=at, lane=lane
+        )
+
+    async def nominate(
+        self, level_time: dto.LevelTime, targets: Sequence[int | None], at: datetime
+    ) -> None:
+        await self.dao.nomination.nominate(level_time, targets, at)
+
+    async def get_pending_nominations(
+        self, team: dto.Team, game: dto.Game
+    ) -> list[dto.Nomination]:
+        return await self.dao.nomination.get_pending(team, game)
+
+    async def discharge(
+        self, nominations: Sequence[dto.Nomination], opened: dto.LevelTime | None, at: datetime
+    ) -> None:
+        await self.dao.nomination.discharge(nominations, opened, at)
 
     async def finish(self, game: dto.Game) -> None:
         await self.dao.game.set_finished(game)

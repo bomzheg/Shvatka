@@ -13,6 +13,7 @@ from .level import LevelDao
 from .level_file import LevelFileDao
 from .level_times import LevelTimeDao
 from .log_keys import KeyTimeDao
+from .nomination import NominationDao
 from .notification import NotificationDAO
 from .organizer import OrganizerDao
 from .player import PlayerDao

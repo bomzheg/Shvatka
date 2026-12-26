@@ -3,7 +3,7 @@ from itertools import pairwise
 
 import pytest
 
-from shvatka.core.games.routing import LevelLeaver
+from shvatka.core.games.level_leaver import LevelLeaver
 from shvatka.core.models import dto
 from shvatka.core.services.game_stat import (
     get_game_spy,

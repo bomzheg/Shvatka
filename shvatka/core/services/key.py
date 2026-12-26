@@ -3,7 +3,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from shvatka.core.games.routing import LevelLeaver
+from shvatka.core.games.level_leaver import LevelLeaver
 from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.game_play import GamePlayerDao
 from shvatka.core.models import dto
@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 class KeyProcessor:
     dao: GamePlayerDao
     current_game: CurrentGameProvider
+    level_leaver: LevelLeaver
 
     async def check_key(
         self,
@@ -80,7 +81,7 @@ class KeyProcessor:
                     level=lvl,
                     level_name=decision.effects.next_level,
                 )
-                await LevelLeaver(self.dao)(
+                await self.level_leaver(
                     team=team,
                     level_time=level_time,
                     game=game,
@@ -207,6 +208,7 @@ def decision_to_parsed_key(
 class TimerProcessor:
     dao: GamePlayerDao
     current_game: CurrentGameProvider
+    level_leaver: LevelLeaver
 
     async def process(
         self,
@@ -285,7 +287,7 @@ class TimerProcessor:
                 level=lvl,
                 level_name=level_up_effect.next_level,
             )
-            await LevelLeaver(self.dao)(
+            await self.level_leaver(
                 team=team,
                 level_time=level_time,
                 game=game,

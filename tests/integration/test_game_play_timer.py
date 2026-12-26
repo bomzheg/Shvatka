@@ -10,6 +10,7 @@ from adaptix import Retort
 from dishka import AsyncContainer
 
 from shvatka.core.games.interactors import CheckKeyInteractor, GamePlayTimerInteractor
+from shvatka.core.games.level_leaver import LevelLeaver
 from shvatka.core.interfaces.clients.file_storage import FileGateway
 from shvatka.core.models import dto, enums
 from shvatka.core.models.dto import scn
@@ -99,7 +100,9 @@ def make_timer(
         sender=ViewSenderMock(view, OrgNotifierMock(), GameLogWriterMock()),
         scheduler=scheduler,
         current_game=current_game,
-        processor=TimerProcessor(dao=dao, current_game=current_game),
+        processor=TimerProcessor(
+            dao=dao, current_game=current_game, level_leaver=LevelLeaver(dao)
+        ),
     )
 
 
@@ -115,7 +118,9 @@ def make_key_checker(
         sender=ViewSenderMock(GameViewMock(), OrgNotifierMock(), GameLogWriterMock()),
         scheduler=scheduler,
         current_game=current_game,
-        key_processor=KeyProcessor(dao=dao, current_game=current_game),
+        key_processor=KeyProcessor(
+            dao=dao, current_game=current_game, level_leaver=LevelLeaver(dao)
+        ),
     )
 
 

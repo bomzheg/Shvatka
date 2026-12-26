@@ -7,7 +7,7 @@ import pytest_asyncio
 from adaptix import Retort
 from dishka import AsyncContainer
 
-from shvatka.core.games.routing import LevelLeaver
+from shvatka.core.games.level_leaver import LevelLeaver
 from shvatka.core.interfaces.clients.file_storage import FileGateway
 from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.waiver import GameWaiversGetter
@@ -107,6 +107,7 @@ async def finished_game(
     key_processor = KeyProcessor(
         dao=GamePlayerDaoImpl(dao),
         current_game=current_game,
+        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao)),
     )
     await key_processor.submit_key(
         key="SHWRONG",
@@ -235,6 +236,7 @@ async def finished_routed_game(
     key_processor = KeyProcessor(
         dao=GamePlayerDaoImpl(dao),
         current_game=current_game,
+        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao)),
     )
     await key_processor.submit_key(
         key="SHWRONG",

@@ -93,7 +93,7 @@ class GamePlayerDao(
     async def nominate(
         self, level_time: dto.LevelTime, targets: Sequence[int | None], at: datetime
     ) -> None:
-        """Remember where the closed branch points at; None is the finish."""
+        """Remember where the closed branch points at; None is the finish of the game."""
         raise NotImplementedError
 
     async def get_pending_nominations(

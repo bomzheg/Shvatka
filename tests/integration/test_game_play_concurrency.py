@@ -4,6 +4,7 @@ import pytest
 from dishka import AsyncContainer
 
 from shvatka.core.games.interactors import CheckKeyInteractor
+from shvatka.core.games.level_leaver import LevelLeaver
 from shvatka.core.models import dto, enums
 from shvatka.core.models.enums import GameStatus
 from shvatka.core.services.key import KeyProcessor
@@ -38,7 +39,9 @@ def make_interactor(
         sender=ViewSenderMock(GameViewMock(), OrgNotifierMock(), log),
         scheduler=scheduler,
         current_game=current_game,
-        key_processor=KeyProcessor(dao=dao, current_game=current_game),
+        key_processor=KeyProcessor(
+            dao=dao, current_game=current_game, level_leaver=LevelLeaver(dao)
+        ),
     )
 
 

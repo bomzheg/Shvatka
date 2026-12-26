@@ -15,7 +15,7 @@ class Nomination(Base):
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id"))
     team_id: Mapped[int] = mapped_column(ForeignKey("teams.id"))
     level_number: Mapped[int | None]
-    """the target; null is the finish"""
+    """the target; null is the finish of the game"""
     level_time_id: Mapped[int] = mapped_column(ForeignKey("levels_times.id"))
     """the branch that nominated the target when it closed"""
     level_time: Mapped[LevelTime] = relationship(foreign_keys=level_time_id)

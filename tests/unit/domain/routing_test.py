@@ -2,7 +2,8 @@ from datetime import timedelta
 
 import pytest
 
-from shvatka.core.games.routing import RoutingGraph, plan_openings
+from shvatka.core.games.openings import OpeningPlanner
+from shvatka.core.games.routing import RoutingGraph
 from shvatka.core.models import dto
 from tests.unit.domain.position_test import GAME, STARTED_AT, TEAM
 
@@ -32,7 +33,7 @@ def plan(
     *open_: dto.LevelTime,
     pending: list[dto.Nomination],
 ) -> list[tuple[int | None, int]]:
-    openings = plan_openings(RoutingGraph(edges), dto.Position(list(open_)), pending)
+    openings = OpeningPlanner(RoutingGraph(edges), dto.Position(list(open_)), pending).plan()
     return [(o.level_number, o.lane) for o in openings]
 
 
@@ -91,7 +92,9 @@ def test_finish_waits_for_everything():
 
 def test_target_that_is_open_already_opens_nothing():
     open_ = branch(6, lane=2)
-    [opening] = plan_openings(RoutingGraph(APART), dto.Position([open_]), nominated((6, 0)))
+    [opening] = OpeningPlanner(
+        RoutingGraph(APART), dto.Position([open_]), nominated((6, 0))
+    ).plan()
     assert opening.branch == open_
 
 

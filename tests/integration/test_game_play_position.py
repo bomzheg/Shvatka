@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from shvatka.core.games.interactors import CheckKeyInteractor
-from shvatka.core.games.routing import LevelLeaver
+from shvatka.core.games.level_leaver import LevelLeaver
 from shvatka.core.models import dto
 from shvatka.core.services.game_stat import get_game_spy
 from shvatka.core.services.key import KeyProcessor
@@ -49,7 +49,9 @@ async def test_key_moves_only_the_branch_that_knows_it(
         sender=ViewSenderMock(view, OrgNotifierMock(), GameLogWriterMock()),
         scheduler=scheduler,
         current_game=current_game,
-        key_processor=KeyProcessor(dao=game_dao, current_game=current_game),
+        key_processor=KeyProcessor(
+            dao=game_dao, current_game=current_game, level_leaver=LevelLeaver(game_dao)
+        ),
     )
 
     async def type_key(key: str) -> list[int]:

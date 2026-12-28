@@ -40,7 +40,7 @@ def make_interactor(
         scheduler=scheduler,
         current_game=current_game,
         key_processor=KeyProcessor(
-            dao=dao, current_game=current_game, level_leaver=LevelLeaver(dao)
+            dao=dao, current_game=current_game, level_leaver=LevelLeaver(dao, current_game)
         ),
     )
 

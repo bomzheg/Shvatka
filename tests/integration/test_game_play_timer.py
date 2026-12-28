@@ -101,7 +101,7 @@ def make_timer(
         scheduler=scheduler,
         current_game=current_game,
         processor=TimerProcessor(
-            dao=dao, current_game=current_game, level_leaver=LevelLeaver(dao)
+            dao=dao, current_game=current_game, level_leaver=LevelLeaver(dao, current_game)
         ),
     )
 
@@ -119,7 +119,7 @@ def make_key_checker(
         scheduler=scheduler,
         current_game=current_game,
         key_processor=KeyProcessor(
-            dao=dao, current_game=current_game, level_leaver=LevelLeaver(dao)
+            dao=dao, current_game=current_game, level_leaver=LevelLeaver(dao, current_game)
         ),
     )
 

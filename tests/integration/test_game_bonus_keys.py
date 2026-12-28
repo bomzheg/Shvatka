@@ -141,7 +141,7 @@ def build_key_checker(
         key_processor=KeyProcessor(
             dao=GamePlayerDaoImpl(dao),
             current_game=current_game,
-            level_leaver=LevelLeaver(GamePlayerDaoImpl(dao)),
+            level_leaver=LevelLeaver(GamePlayerDaoImpl(dao), current_game),
         ),
     )
 

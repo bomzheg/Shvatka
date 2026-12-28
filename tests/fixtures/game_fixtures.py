@@ -30,8 +30,8 @@ async def level_up(
     team: dto.Team, game: dto.FullGame, next_level_number: int | None, dao: HolderDao
 ) -> None:
     [level_time] = (await dao.level_time.get_position(team, game)).branches
-    await LevelLeaver(GamePlayerDaoImpl(dao))(
-        team, level_time, game, [next_level_number], at=datetime.now(tz_utc)
+    await LevelLeaver(GamePlayerDaoImpl(dao), CurrentGameProviderMock(game))(
+        team, level_time, [next_level_number], at=datetime.now(tz_utc)
     )
 
 
@@ -107,7 +107,7 @@ async def finished_game(
     key_processor = KeyProcessor(
         dao=GamePlayerDaoImpl(dao),
         current_game=current_game,
-        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao)),
+        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao), current_game),
     )
     await key_processor.submit_key(
         key="SHWRONG",
@@ -236,7 +236,7 @@ async def finished_routed_game(
     key_processor = KeyProcessor(
         dao=GamePlayerDaoImpl(dao),
         current_game=current_game,
-        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao)),
+        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao), current_game),
     )
     await key_processor.submit_key(
         key="SHWRONG",

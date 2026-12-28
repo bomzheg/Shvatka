@@ -84,7 +84,6 @@ class KeyProcessor:
                 await self.level_leaver(
                     team=team,
                     level_time=level_time,
-                    game=game,
                     targets=[next_level_number],
                     at=now,
                 )
@@ -290,7 +289,6 @@ class TimerProcessor:
             await self.level_leaver(
                 team=team,
                 level_time=level_time,
-                game=game,
                 targets=[next_level_number],
                 at=calculate_timer_level_up_time(
                     lvl=lvl,

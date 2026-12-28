@@ -4,6 +4,7 @@ from datetime import datetime
 
 from shvatka.core.games.openings import Opening, OpeningPlanner
 from shvatka.core.games.routing import RoutingGraph
+from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.game_play import GamePlayerDao
 from shvatka.core.models import dto
 
@@ -16,18 +17,19 @@ class LevelLeaver:
     """
 
     dao: GamePlayerDao
+    current_game: CurrentGameProvider
 
     async def __call__(
         self,
         team: dto.Team,
         level_time: dto.LevelTime,
-        game: dto.FullGame,
         targets: Sequence[int | None],
         at: datetime,
     ) -> None:
         """
         :param targets: numbers of the levels to go to; None is the finish of the game
         """
+        game = await self.current_game.get_required_full_game()
         await self.dao.close_branch(level_time, at=at)
         await self.dao.nominate(level_time, targets, at=at)
         planner = OpeningPlanner(

@@ -50,7 +50,9 @@ async def test_key_moves_only_the_branch_that_knows_it(
         scheduler=scheduler,
         current_game=current_game,
         key_processor=KeyProcessor(
-            dao=game_dao, current_game=current_game, level_leaver=LevelLeaver(game_dao)
+            dao=game_dao,
+            current_game=current_game,
+            level_leaver=LevelLeaver(game_dao, current_game),
         ),
     )
 
@@ -113,10 +115,10 @@ async def test_join_opens_once_the_last_branch_is_closed(
     game = started_routed_game
     [first] = (await dao.level_time.get_position(gryffindor, game)).branches
     second = await dao.level_time.set_to_level(gryffindor, game, 1, at=first.start_at, lane=1)
-    leave = LevelLeaver(GamePlayerDaoImpl(dao))
+    leave = LevelLeaver(GamePlayerDaoImpl(dao), CurrentGameProviderMock(game))
     second_left, first_left = (first.start_at + timedelta(minutes=m) for m in (20, 50))
 
-    await leave(gryffindor, second, game, [2], at=second_left)
+    await leave(gryffindor, second, [2], at=second_left)
     await dao.commit()
 
     position = await check_dao.level_time.get_position(gryffindor, game)
@@ -125,7 +127,7 @@ async def test_join_opens_once_the_last_branch_is_closed(
     assert (waiting.level_number, waiting.lane, waiting.nominated_at) == (2, 1, second_left)
     await check_dao.session.rollback()
 
-    await leave(gryffindor, first, game, [2], at=first_left)
+    await leave(gryffindor, first, [2], at=first_left)
     await dao.commit()
 
     [joined] = (await check_dao.level_time.get_position(gryffindor, game)).branches

@@ -45,6 +45,7 @@ from shvatka.core.views.game import (
     GameLogEvent,
     GameLogType,
     InputContainer,
+    LevelLeft,
     LevelUp,
     SendPuzzle,
     ShowEffects,
@@ -275,6 +276,8 @@ class GamePlayBaseInteractor:
             if await self.dao.is_all_team_finished(game):
                 tasks.extend(await self.all_teams_finished(game))
             return tasks
+        for branch in position.left_since(previous):
+            tasks.view.append(LevelLeft(team=team, level=game.levels[branch.level_number]))
         for branch in position.opened_since(previous):
             tasks.extend(await self.process_opened_level(team, game, branch))
         return tasks
@@ -345,7 +348,8 @@ class CheckKeyInteractor(GamePlayBaseInteractor):
         new_key = await self.key_processor.check_key(key=key, player=player, team=team, now=now)
         if new_key is None:
             return []
-        tasks = ShowTasks(view=self.view_(new_key, input_container))
+        level = game.levels[new_key.level_number] if position.is_parallel else None
+        tasks = ShowTasks(view=self.view_(new_key, input_container, level))
         if not new_key.is_duplicate and new_key.parsed_key.effect.moves_team():
             tasks.extend(
                 await self.process_level_up(
@@ -361,7 +365,11 @@ class CheckKeyInteractor(GamePlayBaseInteractor):
         return tasks.view
 
     @staticmethod
-    def view_(new_key: dto.InsertedKey, input_container: InputContainer) -> list[AnyViewTask]:
+    def view_(
+        new_key: dto.InsertedKey,
+        input_container: InputContainer,
+        level: dto.Level | None = None,
+    ) -> list[AnyViewTask]:
         if new_key.is_duplicate:
             # if duplicate - only show info about doubles, do not repeat bonuses or other effects
             return [DuplicateKey(key=new_key, input_container=input_container)]
@@ -379,6 +387,7 @@ class CheckKeyInteractor(GamePlayBaseInteractor):
                         key=new_key,
                         effects=new_key.parsed_key.effect,
                         input_container=input_container,
+                        level=None if new_key.type_ == enums.KeyType.game_bonus else level,
                     )
                 ]
             case _:
@@ -414,6 +423,7 @@ class GamePlayTimerInteractor(GamePlayBaseInteractor):
             return
 
         level_time = await self.dao.get_level_time_by_id(started_level_time_id, team, game)
+        level = game.levels[level_time.level_number] if position.is_parallel else None
         tasks = ShowTasks()
         last_event: dto.GameEvent | None = None
         for effects in effects_list:
@@ -424,7 +434,9 @@ class GamePlayTimerInteractor(GamePlayBaseInteractor):
                 effects=effects,
             )
             tasks.view.append(
-                ShowEffects(team=team, effects=effects, input_container=input_container)
+                ShowEffects(
+                    team=team, effects=effects, input_container=input_container, level=level
+                )
             )
         if last_event is not None:
             await self.dao.save_timer(level_time, last_event)

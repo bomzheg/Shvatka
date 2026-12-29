@@ -165,6 +165,12 @@ def type_key(
     return type_key_
 
 
+def left(view: GameViewMock) -> list[str]:
+    levels = [level_.name_id for _, level_ in view.level_left_calls]
+    view.level_left_calls.clear()
+    return levels
+
+
 def sent(view: GameViewMock) -> list[str]:
     levels = [level_.name_id for _, level_ in view.send_puzzle_calls]
     view.send_puzzle_calls.clear()
@@ -175,9 +181,11 @@ def sent(view: GameViewMock) -> list[str]:
 async def test_fork_and_join(type_key: TypeKey, view: GameViewMock, gryffindor: dto.Team):
     assert await type_key("SHFORK") == [("field", 0), ("brain", 1)]
     assert sent(view) == ["field", "brain"]
+    assert left(view) == ["start"]
 
     assert await type_key("SHFIELD") == [("brain", 1)]
     assert sent(view) == []
+    assert left(view) == ["field"]
     assert view.game_finished_calls == []
 
     assert await type_key("SHBRAIN") == [("last", 0)]
@@ -194,8 +202,11 @@ async def test_fork_that_keeps_its_level(
     await type_key("SHFORK")
     sent(view)
 
+    left(view)
+
     assert await type_key("SHSIDE") == [("field", 0), ("brain", 1), ("side", 2)]
     assert sent(view) == ["side"]
+    assert left(view) == []
     assert await type_key("SHSIDE") == [("field", 0), ("brain", 1), ("side", 2)]
     assert sent(view) == []
 

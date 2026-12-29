@@ -30,6 +30,7 @@ from shvatka.core.views.game import (
     GameView,
     GameViewPreparer,
     InputContainer,
+    LevelLeft,
     LevelTestCompleted,
     LevelUp,
     NewOrg,
@@ -41,7 +42,7 @@ from shvatka.core.views.game import (
     group_by_team,
 )
 from shvatka.tgbot.views.bot_alert import BotAlert
-from shvatka.tgbot.views.hint_sender import HintSender
+from shvatka.tgbot.views.hint_sender import HintSender, SentHint
 from shvatka.tgbot.views.keys import KeyEmoji
 from shvatka.tgbot.views.pinner import MessagePinner, PinCategory
 
@@ -68,6 +69,12 @@ async def get_message_id(input_container: InputContainer) -> int | None:
         return input_container.get_message_id()
     else:
         return None
+
+
+def format_level(level: dto.Level | None) -> str:
+    if level is None or level.number_in_game is None:
+        return ""
+    return f"Уровень №{level.number_in_game + 1}. "
 
 
 def format_bonus(bonus: float) -> str:
@@ -178,6 +185,8 @@ class BotView(GameViewPreparer, GameView):
         match task:
             case SendPuzzle():
                 await self.send_puzzle(task.team, task.level)
+            case LevelLeft():
+                await self.level_left(task.team, task.level)
             case SendHint():
                 await self.send_hint(task.team, task.hint_number, task.level)
             case DuplicateKey():
@@ -185,13 +194,13 @@ class BotView(GameViewPreparer, GameView):
             case WrongKey():
                 await self.wrong_key(task.key, task.input_container)
             case EffectsKey():
-                await self.effects_key(task.key, task.effects, task.input_container)
+                await self.effects_key(task.key, task.effects, task.input_container, task.level)
             case GameFinished():
                 await self.game_finished(task.team, task.input_container)
             case GameFinishedByAll():
                 await self.game_finished_by_all(task.team)
             case ShowEffects():
-                await self.effects(task.team, task.effects, task.input_container)
+                await self.effects(task.team, task.effects, task.input_container, task.level)
             case _:
                 typing.assert_never(task)
 
@@ -199,14 +208,28 @@ class BotView(GameViewPreparer, GameView):
         assert level.number_in_game is not None
         if (chat_id := team.get_chat_id()) is None:
             return
-        # previous level is completed, its puzzle and hints are outdated now
-        await self.pinner.unpin(chat_id, PinCategory.level)
+        # an admin may send it again
+        await self.pinner.unpin(chat_id, PinCategory.level, level.number_in_game)
         sent = await self.hint_sender.send_hints(
             chat_id=chat_id,
             hint_containers=level.get_hint(0).hint,
             caption=hd.bold(f"Уровень № {level.number_in_game + 1}"),
         )
-        await self.pinner.pin(chat_id, sent.parts, PinCategory.level, caption=sent.caption)
+        await self.pin_level(chat_id, sent, level)
+
+    async def level_left(self, team: dto.Team, level: dto.Level) -> None:
+        if (chat_id := team.get_chat_id()) is None:
+            return
+        await self.pinner.unpin(chat_id, PinCategory.level, level.number_in_game)
+
+    async def pin_level(self, chat_id: int, sent: SentHint, level: dto.Level) -> None:
+        await self.pinner.pin(
+            chat_id,
+            sent.parts,
+            PinCategory.level,
+            caption=sent.caption,
+            level_number=level.number_in_game,
+        )
 
     async def send_hint(self, team: dto.Team, hint_number: int, level: dto.Level) -> None:
         assert level.number_in_game is not None
@@ -224,7 +247,7 @@ class BotView(GameViewPreparer, GameView):
             hint_containers=hint.hint,
             caption=hint_caption,
         )
-        await self.pinner.pin(chat_id, sent.parts, PinCategory.level, caption=sent.caption)
+        await self.pin_level(chat_id, sent, level)
 
     async def duplicate_key(self, key: dto.KeyTime, input_container: InputContainer) -> None:
         if (chat_id := key.team.get_chat_id()) is None:
@@ -247,7 +270,9 @@ class BotView(GameViewPreparer, GameView):
                 chat_id=chat_id, message_id=reply_to, reaction=[ReactionTypeEmoji(emoji="😴")]
             )
 
-    async def correct_key(self, key: dto.KeyTime, input_container: InputContainer) -> None:
+    async def correct_key(
+        self, key: dto.KeyTime, input_container: InputContainer, level: dto.Level | None
+    ) -> None:
         if (chat_id := key.team.get_chat_id()) is None:
             return
         reply_to = await get_message_id(input_container)
@@ -255,7 +280,10 @@ class BotView(GameViewPreparer, GameView):
             await self.bot.send_message(
                 reply_to_message_id=reply_to,
                 chat_id=chat_id,
-                text=f"{KeyEmoji.correct.value}Ключ {hd.code(key.text)} верный! Поздравляю!",
+                text=(
+                    f"{format_level(level)}"
+                    f"{KeyEmoji.correct.value}Ключ {hd.code(key.text)} верный! Поздравляю!"
+                ),
             )
         except TelegramAPIError as e:
             logger.exception("can't send view about correct key", exc_info=e)
@@ -278,13 +306,17 @@ class BotView(GameViewPreparer, GameView):
             )
 
     async def effects_key(
-        self, key: dto.KeyTime, effects: action.Effects, input_container: InputContainer
+        self,
+        key: dto.KeyTime,
+        effects: action.Effects,
+        input_container: InputContainer,
+        level: dto.Level | None,
     ) -> None:
-        await self.correct_key(key, input_container)
+        await self.correct_key(key, input_container, level)
         if effects.bonus_minutes:
             await self.bonus_key(key, effects.bonus_minutes, input_container)
         if effects.hints_:
-            await self.hint(key.team, effects.hints_, input_container)
+            await self.hint(key.team, effects.hints_, input_container, level)
 
         if (reply_to := await get_message_id(input_container)) is not None:
             if (chat_id := key.team.get_chat_id()) is None:
@@ -335,37 +367,51 @@ class BotView(GameViewPreparer, GameView):
         await self.pinner.unpin(chat_id, PinCategory.bonus)
 
     async def hint(
-        self, team: dto.Team, hint: Sequence[hints.AnyHint], input_container: InputContainer
+        self,
+        team: dto.Team,
+        hint: Sequence[hints.AnyHint],
+        input_container: InputContainer,
+        level: dto.Level | None,
     ):
         if (chat_id := team.get_chat_id()) is None:
             return
         sent = await self.hint_sender.send_hints(
             chat_id=chat_id,
             hint_containers=hint,
-            caption="Бонусная подсказка",
+            caption=f"{format_level(level)}Бонусная подсказка",
             reply_to_message_id=await get_message_id(input_container),
         )
         await self.pinner.pin(chat_id, sent.parts, PinCategory.bonus, caption=sent.caption)
 
-    async def bonus(self, team: dto.Team, bonus: float, input_container: InputContainer) -> None:
+    async def bonus(
+        self,
+        team: dto.Team,
+        bonus: float,
+        input_container: InputContainer,
+        level: dto.Level | None,
+    ) -> None:
         if (chat_id := team.get_chat_id()) is None:
             return
         try:
             await self.bot.send_message(
                 reply_to_message_id=await get_message_id(input_container),
                 chat_id=chat_id,
-                text=format_bonus(bonus),
+                text=f"{format_level(level)}{format_bonus(bonus)}",
             )
         except TelegramAPIError as e:
             logger.exception("can't send view bonus key", exc_info=e)
 
     async def effects(
-        self, team: dto.Team, effects: action.Effects, input_container: InputContainer
+        self,
+        team: dto.Team,
+        effects: action.Effects,
+        input_container: InputContainer,
+        level: dto.Level | None,
     ) -> None:
         if effects.bonus_minutes:
-            await self.bonus(team, effects.bonus_minutes, input_container)
+            await self.bonus(team, effects.bonus_minutes, input_container, level)
         if effects.hints_:
-            await self.hint(team, effects.hints_, input_container)
+            await self.hint(team, effects.hints_, input_container, level)
 
 
 @dataclass

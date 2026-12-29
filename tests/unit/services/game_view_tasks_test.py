@@ -78,6 +78,17 @@ def test_a_key_that_counted_carries_its_effects(type_: enums.KeyType) -> None:
     assert tasks == [EffectsKey(key=key, effects=key.parsed_key.effect, input_container="msg")]
 
 
+@pytest.mark.parametrize(
+    ("type_", "expected"),
+    [(enums.KeyType.simple, "level"), (enums.KeyType.game_bonus, None)],
+)
+def test_only_a_key_of_a_level_names_it(type_: enums.KeyType, expected: str | None) -> None:
+    [task] = CheckKeyInteractor.view_(build_key(type_), input_container="msg", level=stub("level"))
+
+    assert isinstance(task, EffectsKey)
+    assert task.level == expected
+
+
 def test_a_key_task_belongs_to_the_team_that_typed_it() -> None:
     key = build_key(enums.KeyType.wrong)
 

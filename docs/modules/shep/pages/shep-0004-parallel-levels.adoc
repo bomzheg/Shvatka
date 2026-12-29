@@ -5,7 +5,7 @@
 |===
 | SHEP | 0004
 | Title | Parallel levels
-| Status | `Draft` — the model is agreed in issue #217; phases 1 and 2 are implemented, phase 3 is in progress
+| Status | `Draft` — the model is agreed in issue #217; phases 1 and 2 are implemented, phase 3 is in review
 | Created | 2026-08-12
 | Updated | 2026-12-29
 | Related | issue #217, PR #320, SHEP-0017, SHEP-0020, SHEP-0021
@@ -585,8 +585,9 @@ and 2 change no behaviour — the set always has one element — so they can lan
 | 🔍 in review
 
 | 3
-| Web shows two or more branches in columns; the bot gets prefixes
-| ⏳ not started
+| Web shows two or more branches in columns and reads `next_level` as a list; the bot
+  says which level a message is about and keeps the pins of the levels still open
+| 🔍 in review
 
 | 4
 | Validation — cross-level key uniqueness, fork targets, barrier reachability
@@ -606,10 +607,10 @@ and 2 change no behaviour — the set always has one element — so they can lan
 * *A key after the finish is refused* (`TeamAlreadyFinished`). The document did not say
   what happens to it; without the finish row it would be checked against the last
   level, where a routed key could bring the team back into the game.
-* *`branches` has no `lane` and no `name_id` yet.* `lane` is stored only from
-  phase 3, and until then branches come in the order they were opened. `name_id`
-  can give a location away, so it waits for the open question about branch names.
-
+* *`branches` has no `name_id` yet.* It can give a location away, so it waits for the
+  open question about branch names.
+* *The bot names the level only while several are open.* A team on a single level sees
+  the same messages as before. The answer to a typed key follows the same rule.
 * *Nominated targets hold other targets too.* The rule used to count open branches
   only, which in shape 4 opened a level together with one that leads to it.
 * *The levels of one fork don't hold each other.* With a way back from an arm to the

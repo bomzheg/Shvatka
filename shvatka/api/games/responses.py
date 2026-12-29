@@ -377,6 +377,8 @@ class GameEvent:
 class Branch:
     level_number: int
     level_time_id: int
+    lane: int
+    """The column to show it in: stays the same while the team moves on along the branch."""
     started_at: datetime
     hints: list[hints.TimeHint]
     is_last_hint_shown: bool
@@ -387,6 +389,7 @@ class Branch:
         return cls(
             level_number=core.level_number,
             level_time_id=core.level_time_id,
+            lane=core.lane,
             started_at=core.started_at,
             hints=core.hints,
             is_last_hint_shown=core.is_last_hint_shown,
@@ -397,7 +400,7 @@ class Branch:
 class CurrentHintResponse:
     game_id: int
     branches: list[Branch]
-    """The levels the team has open; empty once it has finished."""
+    """The levels the team has open, ordered by lane; empty once it has finished."""
     is_finished: bool
     typed_keys: list[KeyWithEffects]
     events: list[GameEvent]
@@ -459,6 +462,8 @@ class InsertedKey:
     at: datetime | None
     effects: list[Effects]
     game_finished: bool
+    level_number: int | None
+    """The level the key belongs to; null unless the team had several open."""
 
 
 @dataclass(kw_only=True)

@@ -13,6 +13,7 @@ from .game_draft import GameDraft
 from .level import Level
 from .levels_times import LevelTime
 from .log_keys import KeyTime
+from .nomination import Nomination
 from .notification import Notification
 from .organizer import Organizer
 from .player import Player

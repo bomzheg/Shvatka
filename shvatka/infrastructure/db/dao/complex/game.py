@@ -200,6 +200,9 @@ class AdminGameStatusChangerImpl(AdminGameStatusChanger):
     async def delete_events(self, game: dto.Game) -> None:
         await self.dao.events.delete_by_game(game)
 
+    async def delete_nominations(self, game: dto.Game) -> None:
+        await self.dao.nomination.delete_by_game(game)
+
     async def delete_level_times(self, game: dto.Game) -> None:
         await self.dao.level_time.delete_by_game(game)
 

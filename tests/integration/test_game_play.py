@@ -9,6 +9,7 @@ from shvatka.core.games.interactors import (
     GamePlayReaderInteractor,
     PassedLevelsReaderInteractor,
 )
+from shvatka.core.games.level_leaver import LevelLeaver
 from shvatka.core.models import dto, enums
 from shvatka.core.models.dto import hints
 from shvatka.core.models.enums import GameStatus
@@ -92,6 +93,7 @@ async def test_wrong_key(
     key_processor = KeyProcessor(
         dao=GamePlayerDaoImpl(dao),
         current_game=current_game,
+        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao), current_game),
     )
     dummy_view = GameViewMock()
     dummy_log = GameLogWriterMock()
@@ -143,6 +145,7 @@ async def test_bonus_hint_key(
     key_processor = KeyProcessor(
         dao=GamePlayerDaoImpl(dao),
         current_game=current_game,
+        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao), current_game),
     )
     dummy_view = GameViewMock()
     dummy_log = GameLogWriterMock()
@@ -205,6 +208,7 @@ async def test_game_play(
     key_processor = KeyProcessor(
         dao=GamePlayerDaoImpl(dao),
         current_game=current_game,
+        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao), current_game),
     )
     # delete slytherin from game
     await leave(draco, draco, TeamLeaverImpl(dao))
@@ -323,6 +327,7 @@ async def test_fast_play_routed_game(
     key_processor = KeyProcessor(
         dao=GamePlayerDaoImpl(dao),
         current_game=current_game,
+        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao), current_game),
     )
     # delete slytherin from game
     await leave(draco, draco, TeamLeaverImpl(dao))
@@ -401,6 +406,7 @@ async def test_cycle_play_routed_game(
     key_processor = KeyProcessor(
         dao=GamePlayerDaoImpl(dao),
         current_game=current_game,
+        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao), current_game),
     )
     # delete slytherin from game
     await leave(draco, draco, TeamLeaverImpl(dao))

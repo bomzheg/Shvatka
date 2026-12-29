@@ -89,6 +89,9 @@ class FakeGameDao:
     async def delete_events(self, game: dto.Game) -> None:
         self.purged.append("events")
 
+    async def delete_nominations(self, game: dto.Game) -> None:
+        self.purged.append("nominations")
+
     async def delete_level_times(self, game: dto.Game) -> None:
         self.purged.append("level_times")
 
@@ -275,7 +278,7 @@ async def test_rewinding_a_played_game_can_take_its_run_with_it():
 
     # the order is the one the foreign keys allow, and timers are addressed by
     # the level time ids read before anything was dropped
-    assert dao.purged == ["timers", "keys", "events", "level_times"]
+    assert dao.purged == ["timers", "keys", "events", "nominations", "level_times"]
     assert dao.purged_timers_for == [4, 5, 6]
     assert dao.committed == 1
 

@@ -31,6 +31,7 @@ from .levels_times import (
     SpyHintInfo,
     get_finish_time,
 )
+from .nomination import Nomination
 from .organizer import Organizer, PrimaryOrganizer, SecondaryOrganizer
 from .player import Player, PlayerWithCreds, PlayerWithForum, PlayerWithStat
 from .poll import Vote, VotedPlayer

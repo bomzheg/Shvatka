@@ -148,6 +148,7 @@ async def merge_teams(
     await dao.replace_team_waiver(primary, secondary)
     await dao.replace_team_keys(primary, secondary)
     await dao.replace_team_levels(primary, secondary)
+    await dao.replace_team_nominations(primary, secondary)
     await dao.replace_team_players(primary, secondary)
     await dao.replace_forum_team(primary, secondary)
     await dao.delete(secondary)

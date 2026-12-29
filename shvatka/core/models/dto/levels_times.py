@@ -18,6 +18,8 @@ class LevelTime:
     finished_at: datetime | None = field(default=None, kw_only=True)
     """When the team left the level; None while it is still on it. A team whose latest
     level is left has finished the game."""
+    lane: int = field(default=0, kw_only=True)
+    """The column the branch is shown in, the same for the whole team (SHEP-0004)."""
 
     def to_on_game(
         self,

@@ -10,6 +10,7 @@ from adaptix import Retort
 from dishka import AsyncContainer
 
 from shvatka.core.games.interactors import CheckKeyInteractor, GamePlayTimerInteractor
+from shvatka.core.games.level_leaver import LevelLeaver
 from shvatka.core.interfaces.clients.file_storage import FileGateway
 from shvatka.core.models import dto, enums
 from shvatka.core.models.dto import scn
@@ -99,7 +100,9 @@ def make_timer(
         sender=ViewSenderMock(view, OrgNotifierMock(), GameLogWriterMock()),
         scheduler=scheduler,
         current_game=current_game,
-        processor=TimerProcessor(dao=dao, current_game=current_game),
+        processor=TimerProcessor(
+            dao=dao, current_game=current_game, level_leaver=LevelLeaver(dao, current_game)
+        ),
     )
 
 
@@ -115,7 +118,9 @@ def make_key_checker(
         sender=ViewSenderMock(GameViewMock(), OrgNotifierMock(), GameLogWriterMock()),
         scheduler=scheduler,
         current_game=current_game,
-        key_processor=KeyProcessor(dao=dao, current_game=current_game),
+        key_processor=KeyProcessor(
+            dao=dao, current_game=current_game, level_leaver=LevelLeaver(dao, current_game)
+        ),
     )
 
 
@@ -195,13 +200,13 @@ async def test_timer_closes_only_its_own_branch(
         input_container=SchedulerContainer(),
     )
 
+    # the timer leads to the level the team has open already: the branches merge there
     position = await check_dao.level_time.get_position(gryffindor, game)
-    assert position.get_branch(first.id) is None
-    assert position.get_branch(other.id) is not None
-    assert len(position.branches) == 2
+    assert [branch.id for branch in position.branches] == [other.id]
+    assert await check_dao.nomination.get_pending(gryffindor, game) == []
     [event] = await timer_events(check_dao, gryffindor, game)
     assert event.level_time_id == first.id
-    view.assert_send_only_puzzle(gryffindor, game.levels[1])
+    assert view.send_puzzle_calls == []
 
 
 @pytest.mark.asyncio

@@ -94,6 +94,9 @@ class GameRuntimePurger(Protocol):
     async def delete_events(self, game: dto.Game) -> None:
         raise NotImplementedError
 
+    async def delete_nominations(self, game: dto.Game) -> None:
+        raise NotImplementedError
+
     async def delete_level_times(self, game: dto.Game) -> None:
         raise NotImplementedError
 

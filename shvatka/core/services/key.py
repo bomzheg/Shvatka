@@ -3,6 +3,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
+from shvatka.core.games.level_leaver import LevelLeaver
 from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.game_play import GamePlayerDao
 from shvatka.core.models import dto
@@ -18,6 +19,7 @@ logger = logging.getLogger(__name__)
 class KeyProcessor:
     dao: GamePlayerDao
     current_game: CurrentGameProvider
+    level_leaver: LevelLeaver
 
     async def check_key(
         self,
@@ -73,16 +75,16 @@ class KeyProcessor:
             if isinstance(decision, action.KeyEffectsDecision) and (
                 is_level_up := decision.effects.level_up
             ):
-                await self.dao.level_up(
+                next_level_number = await define_next_level(
+                    dao=self.dao,
+                    game=game,
+                    level=lvl,
+                    level_name=decision.effects.next_level,
+                )
+                await self.level_leaver(
                     team=team,
                     level_time=level_time,
-                    game=game,
-                    next_level_number=await define_next_level(
-                        dao=self.dao,
-                        game=game,
-                        level=lvl,
-                        level_name=decision.effects.next_level,
-                    ),
+                    targets=[next_level_number],
                     at=now,
                 )
 
@@ -205,6 +207,7 @@ def decision_to_parsed_key(
 class TimerProcessor:
     dao: GamePlayerDao
     current_game: CurrentGameProvider
+    level_leaver: LevelLeaver
 
     async def process(
         self,
@@ -270,23 +273,23 @@ class TimerProcessor:
         started_at: datetime,
     ) -> None:
         level_up_effect: Effects | None = None
-        game = await self.current_game.get_required_game()
+        game = await self.current_game.get_required_full_game()
         for effects in effects_list:
             if effects.level_up:
                 if level_up_effect is not None:
                     raise RuntimeError("unprocessable - have multiple level up")
                 level_up_effect = effects
         if level_up_effect:
-            await self.dao.level_up(
+            next_level_number = await define_next_level(
+                dao=self.dao,
+                game=game,
+                level=lvl,
+                level_name=level_up_effect.next_level,
+            )
+            await self.level_leaver(
                 team=team,
                 level_time=level_time,
-                game=game,
-                next_level_number=await define_next_level(
-                    dao=self.dao,
-                    game=await self.current_game.get_required_full_game(),
-                    level=lvl,
-                    level_name=level_up_effect.next_level,
-                ),
+                targets=[next_level_number],
                 at=calculate_timer_level_up_time(
                     lvl=lvl,
                     effects=level_up_effect,

@@ -91,6 +91,9 @@ class TeamMergerImpl(TeamMerger):
     async def replace_team_levels(self, primary: dto.Team, secondary: dto.Team):
         return await self.dao.level_time.replace_team_levels(primary, secondary)
 
+    async def replace_team_nominations(self, primary: dto.Team, secondary: dto.Team) -> None:
+        await self.dao.nomination.replace_team_nominations(primary, secondary)
+
     async def replace_team_players(self, primary: dto.Team, secondary: dto.Team):
         return await self.dao.team_player.replace_team_players(primary, secondary)
 

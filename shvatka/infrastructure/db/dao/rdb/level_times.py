@@ -40,6 +40,7 @@ class LevelTimeDao(BaseDAO[models.LevelTime]):
         game: dto.Game,
         level_number: int,
         at: datetime | None = None,
+        lane: int = 0,
     ) -> dto.LevelTime:
         if at is None:
             at = self.clock(tz_utc)
@@ -48,6 +49,7 @@ class LevelTimeDao(BaseDAO[models.LevelTime]):
             team_id=team.id,
             level_number=level_number,
             start_at=at,
+            lane=lane,
         )
         self._save(level_time)
         await self._flush(level_time)

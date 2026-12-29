@@ -31,14 +31,21 @@ class OpeningPlanner:
         self.waiting: dict[int, list[dto.Nomination]] = {}
         for nomination in pending:
             number = nomination.level_number
-            if number is not None:
-                group = self.merging if number in self.open else self.waiting
-                group.setdefault(number, []).append(nomination)
+            if number is None:
+                continue
+            if number in self.open:
+                self.merging.setdefault(number, []).append(nomination)
+            else:
+                self.waiting.setdefault(number, []).append(nomination)
 
     def plan(self) -> list[Opening]:
-        if self.finish and not self.open and not self.waiting:
+        if self._is_game_passed():
             return [self._finish_game()]
         return [*self._merge(), *self._open_ready()]
+
+    def _is_game_passed(self) -> bool:
+        has_levels_to_play = bool(self.open or self.waiting)
+        return bool(self.finish) and not has_levels_to_play
 
     def _finish_game(self) -> Opening:
         return Opening(level_number=None, nominations=self.finish, lane=_lowest_lane(self.finish))

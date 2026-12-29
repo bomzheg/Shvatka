@@ -26,9 +26,13 @@ class OpeningPlanner:
     ) -> None:
         self.graph = graph
         self.open = {branch.level_number: branch for branch in position.branches}
+        """Levels the team is on now."""
         self.finish = [n for n in pending if n.level_number is None]
+        """Branches that ended with the finish of the game."""
         self.merging: dict[int, list[dto.Nomination]] = {}
+        """Nominated levels the team is on already: nothing opens, the branches become one."""
         self.waiting: dict[int, list[dto.Nomination]] = {}
+        """Nominated levels the team is not on yet: each opens once nothing else leads to it."""
         for nomination in pending:
             number = nomination.level_number
             if number is None:
@@ -44,8 +48,7 @@ class OpeningPlanner:
         return [*self._merge(), *self._open_ready()]
 
     def _is_game_passed(self) -> bool:
-        has_levels_to_play = bool(self.open or self.waiting)
-        return bool(self.finish) and not has_levels_to_play
+        return not self.open and not self.waiting
 
     def _finish_game(self) -> Opening:
         return Opening(level_number=None, nominations=self.finish, lane=_lowest_lane(self.finish))

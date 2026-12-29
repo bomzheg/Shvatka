@@ -484,6 +484,36 @@ available without topics.
 
 Key submission needs no change: auto-routing works and the reply names the branch.
 
+[[key-messages]]
+=== What the team is told about a correct key
+
+Today every correct key gets the same «Ключ верный! Поздравляю!», also when nothing
+visible follows it. Three cases get a message of their own, in the bot and on the web:
+
+[cols="2,3,3",options="header"]
+|===
+| Case | What it says | Draft text
+
+| *A branch closed and opened nothing*: its target waits for another branch, the finish
+  included. By a key or by a timer
+| The level is done and the team waits for another branch. Never what it waits for:
+  neither the target nor the level that holds it
+| «Уровень №5 пройден! Продолжение будет, когда закончите другую ветку.»
+
+| *A key with no effects*
+| The key is correct, but it has no effect
+| «Ключ верный, но никакого эффекта у него нет.»
+
+| *Only some keys of the condition are found*
+| How many keys of it the team has found, and that some are still not found. Never how
+  many are left, or how many there are
+| «Ключ верный! Найдено ключей: 2, но это ещё не все.»
+|===
+
+The last two don't depend on forks and help in any game. The engine has to tell them
+apart first: a condition already decides `SIGNIFICANT_ACTION` for a partial key, but
+`decision_to_parsed_key` turns it into the same empty effects as a key without any.
+
 [[alternatives]]
 === Alternatives considered
 
@@ -591,6 +621,11 @@ and 2 change no behaviour — the set always has one element — so they can lan
 
 | 4
 | Validation — cross-level key uniqueness, fork targets, barrier reachability
+| ⏳ not started
+
+| 4
+| Messages about a closed branch that waits, a key with no effects and a partly found
+  condition — see <<key-messages>>
 | ⏳ not started
 
 | 5

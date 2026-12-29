@@ -19,10 +19,14 @@ def branch(level_number: int, lane: int = 0) -> dto.LevelTime:
     )
 
 
-def nominated(*targets: tuple[int | None, int]) -> list[dto.Nomination]:
+def nominated(*targets: tuple[int | None, int], by_fork: bool = False) -> list[dto.Nomination]:
     return [
         dto.Nomination(
-            id=i, level_number=level, lane=lane, nominated_at=STARTED_AT + timedelta(minutes=i)
+            id=i,
+            level_number=level,
+            level_time_id=0 if by_fork else i,
+            lane=lane,
+            nominated_at=STARTED_AT + timedelta(minutes=i),
         )
         for i, (level, lane) in enumerate(targets)
     ]
@@ -54,7 +58,7 @@ def test_level_may_lead_to_itself():
 
 
 def test_fork_gives_the_first_target_the_lane_of_its_parent():
-    assert plan(JOIN, pending=nominated((50, 0), (51, 0))) == [(50, 0), (51, 1)]
+    assert plan(JOIN, pending=nominated((50, 0), (51, 0), by_fork=True)) == [(50, 0), (51, 1)]
 
 
 @pytest.mark.parametrize("graph", [JOIN, FAR])
@@ -105,3 +109,10 @@ def test_targets_waiting_for_each_other_do_not_stop_the_team():
 
 def test_occupied_lane_is_not_shared():
     assert plan(APART, branch(51, lane=0), pending=nominated((6, 0))) == [(6, 1)]
+
+
+def test_fork_opens_all_its_levels_even_if_they_lead_to_each_other():
+    retry = {4: {50, 51}, 50: {4, 6}, 51: {4, 6}, 6: set()}
+    fork = nominated((50, 0), (51, 0), by_fork=True)
+    assert plan(retry, pending=fork) == [(50, 0), (51, 1)]
+    assert plan(retry, pending=nominated((50, 0), (51, 0))) == [(50, 0)]

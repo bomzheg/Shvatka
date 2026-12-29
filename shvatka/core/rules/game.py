@@ -26,7 +26,7 @@ def check_game_scenario(
     return scn.GameScenario(
         name=game.name,
         levels=list(levels),
-        __model_version__=1,
+        __model_version__=2,
         game_wide=game_wide,
     )
 

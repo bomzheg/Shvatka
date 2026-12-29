@@ -158,7 +158,7 @@ def test_serialize_simple(retort: Retort):
                 "number_in_game": 0,
                 "scenario": {
                     "id": "level_100",
-                    "__model_version__": 1,
+                    "__model_version__": 2,
                     "conditions": [
                         {
                             "type": "WIN_KEY",
@@ -254,7 +254,7 @@ def test_serialize_simple(retort: Retort):
                 "number_in_game": 1,
                 "scenario": {
                     "id": "level_101",
-                    "__model_version__": 1,
+                    "__model_version__": 2,
                     "conditions": [
                         {
                             "type": "WIN_KEY",
@@ -333,7 +333,7 @@ def test_serialize_simple(retort: Retort):
                 "number_in_game": 0,
                 "scenario": {
                     "id": "level_102",
-                    "__model_version__": 1,
+                    "__model_version__": 2,
                     "conditions": [
                         {
                             "type": "WIN_KEY",
@@ -412,7 +412,7 @@ def test_serialize_simple(retort: Retort):
                 "number_in_game": 0,
                 "scenario": {
                     "id": "level_103",
-                    "__model_version__": 1,
+                    "__model_version__": 2,
                     "conditions": [
                         {
                             "type": "WIN_KEY",

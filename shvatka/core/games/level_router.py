@@ -1,17 +1,17 @@
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from shvatka.core.games.openings import Opening, OpeningPlanner
-from shvatka.core.games.routing import RoutingGraph
+from shvatka.core.games.openings import Opening, OpeningPlanner, free_lane
+from shvatka.core.games.routing import RoutingGraph, get_targets
 from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.game_play import GamePlayerDao
 from shvatka.core.models import dto
+from shvatka.core.models.dto import action
 
 
 @dataclass
-class LevelLeaver:
-    """Closes a branch and opens every level that waited only for it (SHEP-0004).
+class LevelRouter:
+    """Moves a team from a level where its effects lead (SHEP-0004).
 
     Call it under the team's lock (SHEP-0021): two branches closing at once must see each other.
     """
@@ -20,18 +20,28 @@ class LevelLeaver:
     current_game: CurrentGameProvider
 
     async def __call__(
-        self,
-        team: dto.Team,
-        level_time: dto.LevelTime,
-        targets: Sequence[int | None],
-        at: datetime,
+        self, team: dto.Team, level_time: dto.LevelTime, effects: action.Effects, at: datetime
     ) -> None:
-        """
-        :param targets: numbers of the levels to go to; None is the finish of the game
-        """
         game = await self.current_game.get_required_full_game()
-        await self.dao.close_branch(level_time, at=at)
-        await self.dao.nominate(level_time, targets, at=at)
+        if effects.level_up:
+            targets = get_targets(game, level_time.level_number, effects)
+            await self.dao.close_branch(level_time, at=at)
+            await self.dao.nominate(level_time, targets, at=at)
+        else:
+            await self._open_alongside(team, game, effects, at)
+        await self._open_ready(team, game, at)
+
+    async def _open_alongside(
+        self, team: dto.Team, game: dto.FullGame, effects: action.Effects, at: datetime
+    ) -> None:
+        for number in game.get_level_numbers(effects.next_level or ()):
+            position = await self.dao.get_position(team, game)
+            if number in {branch.level_number for branch in position.branches}:
+                continue
+            lane = free_lane(0, {branch.lane for branch in position.branches})
+            await self.dao.open_branch(team, game, number, lane=lane, at=at)
+
+    async def _open_ready(self, team: dto.Team, game: dto.FullGame, at: datetime) -> None:
         planner = OpeningPlanner(
             graph=RoutingGraph.from_game(game),
             position=await self.dao.get_position(team, game),

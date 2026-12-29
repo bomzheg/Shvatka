@@ -157,7 +157,7 @@ game and only then fall back to author or organizer rights.
 | **Level scenario** | Сценарий уровня | The level's content proper: the time hints plus the conditions. This is what gets validated, exported and imported. | `scn.LevelScenario` |
 | **Game scenario** | Сценарий игры | The whole game as a portable document — levels plus files. Uploaded and downloaded as a zip. | `scn.GameScenario`, `scn.FullGameScenario`, `scn.RawGameScenario` |
 | **`name_id`** | — | The author-chosen id of a level, unique per author (`[a-zA-Z0-9_-]+`). Used to route between levels, and stable across games. | `Level.name_id`, `validate_level_id` |
-| **Scenario model version** | — | The schema version of a stored scenario (`__model_version__`). Version 0 documents are upgraded on read. | `core/migration_utils/` |
+| **Scenario model version** | — | The schema version of a stored scenario (`__model_version__`). Now 2; version 1 documents are upgraded on read. | `core/migration_utils/` |
 | **Puzzle** | Загадка уровня | The hint released at minute 0 — the level's starting point. Not a separate concept: it is simply the first time hint, and every level must have one. A level must be solvable from its puzzle alone. | `HintsList.verify` |
 | **Time hint** | Подсказка | A batch of content released this many minutes after the team reached the level. Times are unique and sorted; there is always one at 0. | `hints.TimeHint` |
 | **Hint part** | Часть подсказки | One piece of a hint's content: text, photo, video, audio, document, GPS point, venue, contact, sticker… A hint is a list of parts. | `hints.AnyHint`, `enums.HintType` |
@@ -167,7 +167,7 @@ game and only then fall back to author or organizer rights.
 | **Timer** | Таймер | Time from the start of the level at which effects fire. Any number per level; at most one may end the level, and no other timer may be set later than that one. | `action.LevelTimerEffectsCondition` |
 | **Condition** | Условие | The general form of "when X, do Y" in a level — a win condition, an effects key, or an effects timer. A level must have at least one that can end it. | `action.AnyCondition`, `scn.Conditions` |
 | **Effects** | Эффекты | What a condition does: award bonus minutes (or a penalty), reveal hints, complete the level, and optionally route to a named level. | `action.Effects` |
-| **Routed level-up** | Переход на уровень | Completing the level *and* jumping to a specific `name_id` rather than the next one in order. This is how a non-linear game is built. | `Effects.is_routed_level_up`, `docs/…/author/level-howto.adoc` |
+| **Routed level-up** | Переход на уровень | Completing the level *and* jumping to specific `name_id`s (or to the finish) rather than to the next one in order. This is how a non-linear game is built. | `Effects.is_routed_level_up`, `docs/…/author/level-howto.adoc` |
 | **File meta / GUID** | Файл / GUID | A media file used by hints, identified by a GUID inside the scenario. The scenario references GUIDs; the actual bytes live in file storage and in Telegram. | `hints.FileMeta`, `hints.FileMetaLightweight` |
 | **Level testing** | Тестирование уровня | An organizer walking a single level alone, before the game, to check it works. | `dto.LevelTestSuite`, `services/level_testing.py` |
 
@@ -183,7 +183,7 @@ game and only then fall back to author or organizer rights.
 | **Position** | Позиция команды | All the open branches of a team. Ask for it instead of "the current level"; empty means the team has finished. | `dto.Position` |
 | **Lane** | Полоса | The column a branch is shown in, so the team's levels keep their places on the screen as each half moves on. | `dto.LevelTime.lane` |
 | **Nomination** | — | A target (a level or the finish) that a closed branch pointed at. It opens once no open branch and no other nominated level can still lead to it — this is how branches join. | `dto.Nomination`, `games.openings`, `nominations` table |
-| **Level up** | Переход на уровень | A team leaving its current level for the next (or a routed) one. | `Effects.level_up`, `views.game.LevelUp` |
+| **Level up** | Переход на уровень | A team leaving a level: for the next one in order, for the ones its `next_level` names (several are a fork), or for the finish. | `Effects.level_up`, `views.game.LevelUp` |
 | **Key log** | Лог ключей | Every key ever submitted, right or wrong, with who typed it and when. Visible to organizers with `can_see_log_keys`, and published with the game. | `dto.KeyTime`, `dto.InsertedKey`, `log_keys` table |
 | **Key type** | Тип ключа | How a submitted key was judged: `wrong`, `simple` (correct), `bonus` (legacy bonus key), `effects`. | `enums.KeyType` |
 | **Duplicate key** | Повтор | A key this team has already submitted. Recorded, but changes nothing. | `KeyTime.is_duplicate` |

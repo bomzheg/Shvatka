@@ -12,6 +12,8 @@ class Nomination:
     level_number: int | None
     """None is the finish of the game: a branch that ends on its own points there,
     and the team gets there once no other branch is left."""
+    level_time_id: int
+    """The branch that nominated it."""
     lane: int
-    """The lane of the branch that nominated it."""
+    """The lane of that branch."""
     nominated_at: datetime

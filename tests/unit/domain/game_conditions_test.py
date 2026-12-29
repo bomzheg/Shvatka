@@ -32,7 +32,7 @@ def level(
         id=id_,
         time_hints=scn.HintsList([hints.TimeHint(time=0, hint=[hints.TextHint(text="hint")])]),
         conditions=scn.Conditions(conditions),
-        __model_version__=1,
+        __model_version__=2,
     )
 
 
@@ -40,7 +40,7 @@ def game_scn(*game_conditions: action.GameKeyEffectsCondition) -> scn.GameScenar
     return scn.GameScenario(
         name="game",
         levels=[level("first", "SH1", bonus_keys=("SHB1",)), level("second", "SH2")],
-        __model_version__=1,
+        __model_version__=2,
         game_wide=scn.GameWideScenario(conditions=scn.GameConditions(game_conditions)),
     )
 
@@ -50,7 +50,7 @@ def state(typed: set[str]) -> action.InMemoryKeyStateHolder:
 
 
 def test_game_without_game_conditions():
-    game = scn.GameScenario(name="game", levels=[level("first", "SH1")], __model_version__=1)
+    game = scn.GameScenario(name="game", levels=[level("first", "SH1")], __model_version__=2)
     assert game.game_wide.is_empty()
 
 
@@ -101,7 +101,7 @@ def test_effects_id_of_a_level_is_rejected():
             levels=[
                 level("first", "SH1", bonus_keys=("SHB1",), effects_id=game_wide_key.effects.id)
             ],
-            __model_version__=1,
+            __model_version__=2,
             game_wide=scn.GameWideScenario(conditions=scn.GameConditions([game_wide_key])),
         )
 

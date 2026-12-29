@@ -174,8 +174,8 @@ class Effects:
     hints_: Sequence[hints.AnyHint]
     bonus_minutes: float
     level_up: bool
-    next_level: int | None
-    """number_in_game of the level the key routes to (resolved from name_id)."""
+    next_level: Sequence[int] | None
+    """number_in_game of the levels to open: null is the next one in order, [] is the finish."""
 
     @classmethod
     def from_core(
@@ -187,7 +187,11 @@ class Effects:
             bonus_minutes=core.bonus_minutes,
             level_up=core.level_up,
             next_level=(
-                level_numbers_by_name_id.get(core.next_level)
+                [
+                    level_numbers_by_name_id[name_id]
+                    for name_id in core.next_level
+                    if name_id in level_numbers_by_name_id
+                ]
                 if core.next_level is not None
                 else None
             ),
@@ -200,8 +204,8 @@ class EffectsWithNameId:
     hints_: Sequence[hints.AnyHint]
     bonus_minutes: float
     level_up: bool
-    next_level: str | None
-    """name_id of the level the key routes to."""
+    next_level: Sequence[str] | None
+    """name_id of the levels to open: null is the next one in order, [] is the finish."""
 
     @classmethod
     def from_core(cls, core: action.Effects) -> "EffectsWithNameId":

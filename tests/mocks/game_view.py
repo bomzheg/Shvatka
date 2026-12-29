@@ -118,7 +118,7 @@ class GameViewMock(GameView):
         assert len(self.effects_calls) == 0
         assert_time_key(expected, actual)
         assert_effects_equal(
-            effects, action.Effects(level_up=True, id=uuid.uuid4(), next_level=next_level)
+            effects, action.Effects(level_up=True, id=uuid.uuid4(), next_level=[next_level])
         )
 
     def assert_correct_key_level_up_only(self, expected: dto.KeyTime) -> None:

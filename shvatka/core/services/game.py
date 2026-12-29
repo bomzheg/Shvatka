@@ -200,7 +200,7 @@ async def get_game_package(
         name=game.name,
         levels=[level.scenario for level in game.levels],
         files=file_metas,
-        __model_version__=1,
+        __model_version__=2,
         game_wide=await dao.get_game_wide(game.id),
     )
     if game.is_complete():

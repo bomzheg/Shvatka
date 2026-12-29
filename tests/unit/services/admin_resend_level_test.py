@@ -36,7 +36,7 @@ def make_level(number: int, hint_times: list[int]) -> dto.GamedLevel:
             ]
         ),
         conditions=scn.Conditions([action.KeyWinCondition({f"SH{number}"})]),
-        __model_version__=1,
+        __model_version__=2,
     )
     return dto.GamedLevel(
         db_id=100 + number,

@@ -7,7 +7,7 @@
 | Title | Parallel levels
 | Status | `Draft` — the model is agreed in issue #217; phases 1 and 2 are implemented, phase 3 is in progress
 | Created | 2026-08-12
-| Updated | 2026-12-24
+| Updated | 2026-12-29
 | Related | issue #217, PR #320, SHEP-0017, SHEP-0020, SHEP-0021
 |===
 
@@ -354,9 +354,8 @@ or authors will fall into it.
 opening level into every other level, each of which points at the finish.
 
 The scenario model version goes *1 → 2*, migrating `next_level: "x"` to
-`next_level: ["x"]` on read (`core/migration_utils/from_1_to_2`). The existing
-package of that name actually converts `models_0` to version 1, so it is renamed
-to `from_0_to_1` first. Stored games keep working untouched.
+`next_level: ["x"]` on read (`core/migration_utils/from_1_to_2`). The older
+package that converts `models_0` is `from_0_to_1`. Stored games keep working untouched.
 
 `next_level` names levels by `name_id`, which SHEP-0017 makes unique per game, so
 a target is never ambiguous.
@@ -577,12 +576,16 @@ and 2 change no behaviour — the set always has one element — so they can lan
 | 3
 | `lane` (0 for every existing row), the `nominations` table and the target rule in
   the engine. No scenario can fork yet, so it changes no behaviour
-| 🔍 in review
+| ✅ done
 
 | 3
 | Fork: `next_level` as a list, `level_up` means "close the branch", the finish as a
   target. Rename `from_1_to_2` → `from_0_to_1`, scenario
-  version 1 → 2. Web handles two or more; the bot gets prefixes
+  version 1 → 2
+| 🔍 in review
+
+| 3
+| Web shows two or more branches in columns; the bot gets prefixes
 | ⏳ not started
 
 | 4
@@ -609,6 +612,11 @@ and 2 change no behaviour — the set always has one element — so they can lan
 
 * *Nominated targets hold other targets too.* The rule used to count open branches
   only, which in shape 4 opened a level together with one that leads to it.
+* *The levels of one fork don't hold each other.* With a way back from an arm to the
+  fork (5a → 4 → 5a, 5b), 5a reaches 5b, so by the rule alone the fork would never
+  open both. Targets nominated by the same branch open together.
+* *Version 1 ignored `next_level` without `level_up`; version 2 opens it.* The upgrade
+  drops such a `next_level`, so no stored game starts to fork by itself.
 * *A branch carries no slot id.* `lane` is enough for chains; the pool modes will add
   their own field if they need one.
 

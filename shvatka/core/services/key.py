@@ -3,7 +3,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from shvatka.core.games.level_leaver import LevelLeaver
+from shvatka.core.games.level_router import LevelRouter
 from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.game_play import GamePlayerDao
 from shvatka.core.models import dto
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 class KeyProcessor:
     dao: GamePlayerDao
     current_game: CurrentGameProvider
-    level_leaver: LevelLeaver
+    level_router: LevelRouter
 
     async def check_key(
         self,
@@ -47,7 +47,6 @@ class KeyProcessor:
             # a routed key of the last level would bring the team back into the game
             raise exceptions.TeamAlreadyFinished(team=team, game=game, player=player)
         level_time, decision = await self.check_position(key, team, game, position)
-        lvl = game.levels[level_time.level_number]
         if not isinstance(decision, action.TypedKeyDecision):
             # a key the level knows is always the level's (SHEP-0020).
             # A level without key conditions (only timers) decides nothing
@@ -72,21 +71,12 @@ class KeyProcessor:
                 at=now,
             )
             is_level_up = False
-            if isinstance(decision, action.KeyEffectsDecision) and (
-                is_level_up := decision.effects.level_up
-            ):
-                next_level_number = await define_next_level(
-                    dao=self.dao,
-                    game=game,
-                    level=lvl,
-                    level_name=decision.effects.next_level,
-                )
-                await self.level_leaver(
-                    team=team,
-                    level_time=level_time,
-                    targets=[next_level_number],
-                    at=now,
-                )
+            if isinstance(decision, action.KeyEffectsDecision):
+                is_level_up = decision.effects.level_up
+                if decision.effects.moves_team():
+                    await self.level_router(
+                        team=team, level_time=level_time, effects=decision.effects, at=now
+                    )
 
             return dto.InsertedKey.from_key_time(
                 saved_key,
@@ -155,27 +145,6 @@ class KeyProcessor:
         return level_decision
 
 
-async def define_next_level(
-    dao: GamePlayerDao,
-    game: dto.FullGame,
-    level: dto.Level,
-    level_name: str | None = None,
-) -> int | None:
-    if level_name is None:
-        assert level.number_in_game is not None
-        if len(game.levels) == level.number_in_game + 1:
-            return None
-        next_level_ = await dao.get_next_level(level, game)
-        assert next_level_.number_in_game is not None
-        return next_level_.number_in_game
-    else:
-        next_level = await dao.get_level_by_name(level_name, game)
-        if next_level is None:
-            raise exceptions.ScenarioNotCorrect(text="Level name not found", name_id=level_name)
-        assert next_level.number_in_game is not None
-        return next_level.number_in_game
-
-
 def decision_to_parsed_key(
     decision: action.KeyDecision,
 ) -> dto.ParsedKey:
@@ -207,7 +176,7 @@ def decision_to_parsed_key(
 class TimerProcessor:
     dao: GamePlayerDao
     current_game: CurrentGameProvider
-    level_leaver: LevelLeaver
+    level_router: LevelRouter
 
     async def process(
         self,
@@ -236,7 +205,7 @@ class TimerProcessor:
         )
         logger.debug("found decision %s %s", type(decision), decision)
         if isinstance(decision, action.LevelTimerEffectsDecision):
-            await self.find_and_process_level_up_if_needed(
+            await self.move_team(
                 team,
                 lvl,
                 level_time,
@@ -246,7 +215,7 @@ class TimerProcessor:
             )
             return [decision.effects]
         elif isinstance(decision, action.MultipleEffectsDecision):
-            await self.find_and_process_level_up_if_needed(
+            await self.move_team(
                 team,
                 lvl,
                 level_time,
@@ -263,7 +232,7 @@ class TimerProcessor:
             logger.warning("impossible timer decision here is %s", type(decision))
             return []
 
-    async def find_and_process_level_up_if_needed(
+    async def move_team(
         self,
         team: dto.Team,
         lvl: dto.Level,
@@ -272,29 +241,17 @@ class TimerProcessor:
         now: datetime,
         started_at: datetime,
     ) -> None:
-        level_up_effect: Effects | None = None
-        game = await self.current_game.get_required_full_game()
-        for effects in effects_list:
-            if effects.level_up:
-                if level_up_effect is not None:
-                    raise RuntimeError("unprocessable - have multiple level up")
-                level_up_effect = effects
-        if level_up_effect:
-            next_level_number = await define_next_level(
-                dao=self.dao,
-                game=game,
-                level=lvl,
-                level_name=level_up_effect.next_level,
-            )
-            await self.level_leaver(
+        moving = [effects for effects in effects_list if effects.moves_team()]
+        if sum(effects.level_up for effects in moving) > 1:
+            raise RuntimeError("unprocessable - have multiple level up")
+        # the level is left last, so whatever opens next to it opens while it is still open
+        for effects in sorted(moving, key=lambda e: e.level_up):
+            await self.level_router(
                 team=team,
                 level_time=level_time,
-                targets=[next_level_number],
+                effects=effects,
                 at=calculate_timer_level_up_time(
-                    lvl=lvl,
-                    effects=level_up_effect,
-                    started_at=started_at,
-                    now=now,
+                    lvl=lvl, effects=effects, started_at=started_at, now=now
                 ),
             )
 

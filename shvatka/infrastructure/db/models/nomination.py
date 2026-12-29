@@ -34,6 +34,7 @@ class Nomination(Base):
         return dto.Nomination(
             id=self.id,
             level_number=self.level_number,
+            level_time_id=self.level_time_id,
             lane=self.level_time.lane,
             nominated_at=self.nominated_at,
         )

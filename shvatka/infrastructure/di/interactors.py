@@ -57,7 +57,7 @@ from shvatka.core.games.interactors import (
     GameStatReaderInteractor,
     PassedLevelsReaderInteractor,
 )
-from shvatka.core.games.level_leaver import LevelLeaver
+from shvatka.core.games.level_router import LevelRouter
 from shvatka.core.games.org_interactors import (
     AddGameOrgInteractor,
     ChangeOrgPermissionInteractor,
@@ -320,7 +320,7 @@ class GamePlayProvider(Provider):
     game_play_role_reader = provide(GamePlayRoleReader)
 
     check_key_interactor = provide(CheckKeyInteractor)
-    level_leaver = provide(LevelLeaver)
+    level_router = provide(LevelRouter)
     key_processor = provide(KeyProcessor)
     timer_event_interactor = provide(GamePlayTimerInteractor)
     timer_processor = provide(TimerProcessor)

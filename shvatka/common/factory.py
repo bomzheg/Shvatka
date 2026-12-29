@@ -17,6 +17,7 @@ from telegraph.aio import Telegraph
 
 from shvatka.common.docs import DocsUrlFactory
 from shvatka.common.url_factory import UrlFactory
+from shvatka.core.migration_utils.from_1_to_2.migrators import effects_1_to_2, scenario_1_to_2
 from shvatka.core.models.dto import action, hints, scn
 from shvatka.core.utils import exceptions
 from shvatka.core.utils.input_validation import is_multiple_keys_normal, validate_level_id
@@ -55,6 +56,18 @@ REQUIRED_GAME_RECIPES = [
     loader(hints.UploadedFileMeta, flatten_legacy_tg_link, Chain.FIRST),
     loader(hints.StoredFileMeta, flatten_legacy_tg_link, Chain.FIRST),
     loader(hints.FileMeta, flatten_legacy_tg_link, Chain.FIRST),
+    loader(action.Effects, effects_1_to_2, Chain.FIRST),
+    *(
+        loader(scenario, scenario_1_to_2, Chain.FIRST)
+        for scenario in (
+            scn.LevelScenario,
+            scn.GameScenario,
+            scn.FullGameScenario,
+            scn.UploadedGameScenario,
+            scn.ParsedGameScenario,
+            scn.ParsedCompletedGameScenario,
+        )
+    ),
     loader(scn.HintsList, lambda x: scn.HintsList.parse(x), Chain.LAST),
     ConcreteProxy(
         scn.HintsList, list[hints.TimeHint]

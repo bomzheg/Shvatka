@@ -26,7 +26,6 @@ from shvatka.core.interfaces.identity import IdentityProvider
 from shvatka.core.interfaces.printer import TablePrinter
 from shvatka.core.interfaces.scheduler import Scheduler
 from shvatka.core.models import dto, enums
-from shvatka.core.models.dto import action
 from shvatka.core.models.dto.hints import VerifiableFileMeta
 from shvatka.core.services.game_stat import (
     get_game_stat,
@@ -347,7 +346,7 @@ class CheckKeyInteractor(GamePlayBaseInteractor):
         if new_key is None:
             return []
         tasks = ShowTasks(view=self.view_(new_key, input_container))
-        if not new_key.is_duplicate and new_key.is_level_up():
+        if not new_key.is_duplicate and new_key.parsed_key.effect.moves_team():
             tasks.extend(
                 await self.process_level_up(
                     input_container=input_container,
@@ -416,7 +415,6 @@ class GamePlayTimerInteractor(GamePlayBaseInteractor):
 
         level_time = await self.dao.get_level_time_by_id(started_level_time_id, team, game)
         tasks = ShowTasks()
-        level_up_effect: action.Effects | None = None
         last_event: dto.GameEvent | None = None
         for effects in effects_list:
             last_event = await self.dao.save_event(
@@ -428,11 +426,9 @@ class GamePlayTimerInteractor(GamePlayBaseInteractor):
             tasks.view.append(
                 ShowEffects(team=team, effects=effects, input_container=input_container)
             )
-            if effects.level_up:
-                level_up_effect = effects
         if last_event is not None:
             await self.dao.save_timer(level_time, last_event)
-        if level_up_effect is not None:
+        if any(effects.moves_team() for effects in effects_list):
             tasks.extend(
                 await self.process_level_up(
                     input_container=input_container,

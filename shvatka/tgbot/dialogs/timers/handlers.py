@@ -195,7 +195,7 @@ async def on_process_timer_result(
         return
     effect_id = result.get("effect_id")
     if effect_id:
-        next_level: str | None = result.get("next_level")
+        next_level: list[str] | None = result.get("next_level")
         bonus_minutes: float = result.get("bonus_minutes", 0.0)
         level_up: bool = result.get("level_up", False)
         hints_: list[hints.AnyHint] = result.get("hints", [])

@@ -4,6 +4,7 @@ import pytest
 
 from shvatka.core.models.dto import action, hints
 from shvatka.core.views.texts import render_effects
+from shvatka.tgbot.views.level import render_route
 
 EFFECTS_ID = uuid.UUID("019d16d6-95f5-7c85-bae6-7a1a84932b01")
 
@@ -32,3 +33,18 @@ def test_effects_show_level_up_bonus_and_hints_together():
     )
 
     assert render_effects(effects) == "✅+2💰💡[📃]"
+
+
+@pytest.mark.parametrize(
+    ("level_up", "next_level", "expected"),
+    [
+        (True, None, "переход на следующий уровень"),
+        (True, ["a"], "переход на уровень a"),
+        (True, ["a", "b"], "переход на уровни a, b"),
+        (True, [], "переход к финишу"),
+        (False, ["a"], "открывает a, текущий уровень остаётся"),
+        (False, None, ""),
+    ],
+)
+def test_where_a_team_goes(level_up: bool, next_level: list[str] | None, expected: str):
+    assert render_route(level_up, next_level) == expected

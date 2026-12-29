@@ -93,7 +93,7 @@ def format_bonus_key(bonus: float, key: KeyTime) -> str:
 def map_effect_to_reaction(
     effect: action.Effects,
 ) -> list[ReactionTypeEmoji | ReactionTypeCustomEmoji | ReactionTypePaid]:
-    if effect.level_up:
+    if effect.moves_team():
         return [ReactionTypeEmoji(emoji="👍")]
     elif effect.hints_:
         return [ReactionTypeEmoji(emoji="🤓")]

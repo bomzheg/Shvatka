@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from shvatka.core.games.interactors import CheckKeyInteractor
-from shvatka.core.games.level_leaver import LevelLeaver
+from shvatka.core.games.level_router import LevelRouter
 from shvatka.core.models import dto
 from shvatka.core.services.game_stat import get_game_spy
 from shvatka.core.services.key import KeyProcessor
@@ -15,7 +15,7 @@ from shvatka.infrastructure.db import models
 from shvatka.infrastructure.db.dao.complex.game_play import GamePlayerDaoImpl
 from shvatka.infrastructure.db.dao.complex.level_times import GameStatImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
-from tests.fixtures.game_fixtures import CurrentGameProviderMock
+from tests.fixtures.game_fixtures import CurrentGameProviderMock, leave_for
 from tests.fixtures.identity import MockIdentityProvider
 from tests.mocks.game_log import GameLogWriterMock
 from tests.mocks.game_view import GameViewMock
@@ -52,7 +52,7 @@ async def test_key_moves_only_the_branch_that_knows_it(
         key_processor=KeyProcessor(
             dao=game_dao,
             current_game=current_game,
-            level_leaver=LevelLeaver(game_dao, current_game),
+            level_router=LevelRouter(game_dao, current_game),
         ),
     )
 
@@ -115,10 +115,10 @@ async def test_join_opens_once_the_last_branch_is_closed(
     game = started_routed_game
     [first] = (await dao.level_time.get_position(gryffindor, game)).branches
     second = await dao.level_time.set_to_level(gryffindor, game, 1, at=first.start_at, lane=1)
-    leave = LevelLeaver(GamePlayerDaoImpl(dao), CurrentGameProviderMock(game))
+    leave = LevelRouter(GamePlayerDaoImpl(dao), CurrentGameProviderMock(game))
     second_left, first_left = (first.start_at + timedelta(minutes=m) for m in (20, 50))
 
-    await leave(gryffindor, second, [2], at=second_left)
+    await leave(gryffindor, second, leave_for(game, 2), at=second_left)
     await dao.commit()
 
     position = await check_dao.level_time.get_position(gryffindor, game)
@@ -127,7 +127,7 @@ async def test_join_opens_once_the_last_branch_is_closed(
     assert (waiting.level_number, waiting.lane, waiting.nominated_at) == (2, 1, second_left)
     await check_dao.session.rollback()
 
-    await leave(gryffindor, first, [2], at=first_left)
+    await leave(gryffindor, first, leave_for(game, 2), at=first_left)
     await dao.commit()
 
     [joined] = (await check_dao.level_time.get_position(gryffindor, game)).branches

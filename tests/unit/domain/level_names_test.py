@@ -17,7 +17,7 @@ def create_level_scn(id_: str) -> scn.LevelScenario:
             ]
         ),
         conditions=scn.Conditions([action.KeyWinCondition({"SH123"})]),
-        __model_version__=1,
+        __model_version__=2,
     )
 
 
@@ -56,7 +56,7 @@ def test_game_scenario_rejects_duplicate_level_ids():
         scn.GameScenario(
             name="game",
             levels=[create_level_scn("final"), create_level_scn("x"), create_level_scn("final")],
-            __model_version__=1,
+            __model_version__=2,
         )
 
 
@@ -64,7 +64,7 @@ def test_game_scenario_accepts_unique_level_ids():
     game = scn.GameScenario(
         name="game",
         levels=[create_level_scn("start"), create_level_scn("final")],
-        __model_version__=1,
+        __model_version__=2,
     )
     assert [level.id for level in game.levels] == ["start", "final"]
 

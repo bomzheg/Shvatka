@@ -69,7 +69,7 @@ class OpeningPlanner:
         taken = {branch.lane for branch in self.open.values()}
         for number in self._ready():
             nominations = self.waiting[number]
-            lane = _free_lane(_lowest_lane(nominations), taken)
+            lane = free_lane(_lowest_lane(nominations), taken)
             taken.add(lane)
             openings.append(Opening(level_number=number, nominations=nominations, lane=lane))
         return openings
@@ -84,15 +84,24 @@ class OpeningPlanner:
 
     def _is_held(self, number: int) -> bool:
         """Something the team has open, or is about to have, can still lead to the level."""
-        others = {*self.open, *self.waiting} - {number}
+        others = {*self.open, *self.waiting} - {number, *self._get_fork_siblings(number)}
         return any(self.graph.reaches(other, number) for other in others)
+
+    def _get_fork_siblings(self, number: int) -> set[int]:
+        """A fork opens all its levels at once, even if one of them leads to another."""
+        parents = {nomination.level_time_id for nomination in self.waiting[number]}
+        return {
+            other
+            for other, nominations in self.waiting.items()
+            if parents & {nomination.level_time_id for nomination in nominations}
+        }
 
 
 def _lowest_lane(nominations: Sequence[dto.Nomination]) -> int:
     return min(nomination.lane for nomination in nominations)
 
 
-def _free_lane(preferred: int, taken: set[int]) -> int:
+def free_lane(preferred: int, taken: set[int]) -> int:
     if preferred not in taken:
         return preferred
     return next(lane for lane in range(len(taken) + 1) if lane not in taken)

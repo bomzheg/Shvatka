@@ -41,7 +41,7 @@ game_example = dto.FullGame(
             game_id=10,
             number_in_game=0,
             scenario=scn.LevelScenario(
-                __model_version__=1,
+                __model_version__=2,
                 id="level_100",
                 conditions=scn.Conditions(
                     [
@@ -119,7 +119,7 @@ game_example = dto.FullGame(
             game_id=10,
             number_in_game=1,
             scenario=scn.LevelScenario(
-                __model_version__=1,
+                __model_version__=2,
                 id="level_101",
                 conditions=scn.Conditions(
                     [
@@ -187,7 +187,7 @@ game_example = dto.FullGame(
             game_id=10,
             number_in_game=0,
             scenario=scn.LevelScenario(
-                __model_version__=1,
+                __model_version__=2,
                 id="level_102",
                 conditions=scn.Conditions(
                     [
@@ -255,7 +255,7 @@ game_example = dto.FullGame(
             game_id=10,
             number_in_game=0,
             scenario=scn.LevelScenario(
-                __model_version__=1,
+                __model_version__=2,
                 id="level_103",
                 conditions=scn.Conditions(
                     [

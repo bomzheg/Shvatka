@@ -123,7 +123,7 @@ every exported `.yml`/zip.
 A bump would also be expensive here. `core/migration_utils/` shows what one
 costs in this project: an entire parallel `models_0` package (`level.py`,
 `game.py`, `time_hint.py`, `hint_part.py`, …) plus a migrator per type in
-`from_1_to_2/migrators.py`. That machinery is the right shape for a *structural*
+`from_0_to_1/migrators.py`. That machinery is the right shape for a *structural*
 change and the wrong price for one nullable string, and it would leave a
 `models_1` package to maintain forever.
 

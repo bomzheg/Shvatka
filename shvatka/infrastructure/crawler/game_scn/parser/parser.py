@@ -260,7 +260,7 @@ class GameParser:
     def build_level(self):
         self.build_time_hint()
         level = scn.LevelScenario(
-            __model_version__=1,
+            __model_version__=2,
             id=f"game_{self.id}-lvl_{self.level_number}",
             time_hints=scn.HintsList.parse(self.time_hints),
             conditions=scn.Conditions([action.KeyWinCondition(keys=self.keys)]),
@@ -289,7 +289,7 @@ class GameParser:
                 start_at=self.start_at,
                 team_identity=export_stat.TeamIdentity.forum_name,
             ),
-            __model_version__=1,
+            __model_version__=2,
         )
 
 

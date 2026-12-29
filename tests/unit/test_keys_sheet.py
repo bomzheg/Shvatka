@@ -275,7 +275,7 @@ def make_game(levels_keys: list[tuple[str, ...]]) -> dto.FullGame:
                         for key in keys[1:]
                     ]
                 ),
-                __model_version__=1,
+                __model_version__=2,
             ),
             game_id=10,
             number_in_game=i,

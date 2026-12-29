@@ -326,9 +326,9 @@ async def test_every_open_level_is_shown(
     now = datetime.now(tz=tz_utc)
     branches = [
         await dao.level_time.set_to_level(
-            gryffindor, started_game, number, at=now - timedelta(minutes=minutes)
+            gryffindor, started_game, number, lane=lane, at=now - timedelta(minutes=minutes)
         )
-        for number, minutes in ((0, 3), (1, 1))
+        for number, lane, minutes in ((0, 1, 3), (1, 0, 1))
     ]
     for branch, key in zip(branches, ("SHONE", "SHTWO"), strict=True):
         await dao.key_time.save_key(
@@ -347,9 +347,9 @@ async def test_every_open_level_is_shown(
 
     assert current["is_finished"] is False
     assert [
-        (branch["level_time_id"], branch["level_number"], [h["time"] for h in branch["hints"]])
-        for branch in current["branches"]
-    ] == [(branches[0].id, 0, [0, 2]), (branches[1].id, 1, [0, 1])]
+        (b["level_time_id"], b["lane"], b["level_number"], [h["time"] for h in b["hints"]])
+        for b in current["branches"]
+    ] == [(branches[1].id, 0, 1, [0, 1]), (branches[0].id, 1, 0, [0, 2])]
     assert {(key["text"], key["level_time_id"]) for key in current["typed_keys"]} == {
         ("SHONE", branches[0].id),
         ("SHTWO", branches[1].id),
@@ -581,6 +581,25 @@ async def test_post_bonus_hint_key(
     assert resp_json["game_finished"] is False
     assert resp_json["is_duplicate"] is False
     assert resp_json["wrong"] is False
+    assert resp_json["level_number"] is None
+
+
+@pytest.mark.asyncio
+async def test_key_says_which_of_the_open_levels_took_it(
+    client: AsyncClient,
+    auth: AuthProperties,
+    harry: dto.Player,
+    gryffindor: dto.Team,
+    started_game: dto.FullGame,
+    dao: HolderDao,
+):
+    await dao.level_time.set_to_level(gryffindor, started_game, 1, lane=1)
+    await dao.commit()
+    cookies = {"Authorization": "Bearer " + auth.create_user_token(harry).access_token}
+
+    resp = await client.post("/games/running/key", json={"text": "SHBONUSHINT"}, cookies=cookies)
+
+    assert resp.json()["level_number"] == 0
 
 
 @pytest.mark.asyncio
@@ -621,7 +640,7 @@ async def test_game_stat_bonuses(
             id=uuid4(),
             bonus_minutes=-3.0,
             level_up=True,
-            next_level=finished_game.levels[0].name_id,
+            next_level=[finished_game.levels[0].name_id],
         ),
         at=second_level.start_at + timedelta(seconds=1),
     )
@@ -657,7 +676,7 @@ async def test_game_stat_bonuses(
     assert team_bonuses[0]["effects"]["level_up"] is False
     # next_level stays a name_id here: results already expose level name_ids,
     # so there is nothing to hide and no level mapping to load
-    assert team_bonuses[1]["effects"]["next_level"] == finished_game.levels[0].name_id
+    assert team_bonuses[1]["effects"]["next_level"] == [finished_game.levels[0].name_id]
 
 
 @pytest.mark.asyncio

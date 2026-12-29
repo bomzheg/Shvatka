@@ -13,6 +13,7 @@ from shvatka.core.views.game import (
     GameFinishedByAll,
     GameView,
     InputContainer,
+    LevelLeft,
     SendHint,
     SendPuzzle,
     ShowEffects,
@@ -25,6 +26,7 @@ from tests.utils.time_key import assert_time_key
 @dataclass
 class GameViewMock(GameView):
     send_puzzle_calls: list[tuple[dto.Team, dto.Level]] = field(default_factory=list)
+    level_left_calls: list[tuple[dto.Team, dto.Level]] = field(default_factory=list)
     send_hint_calls: list[tuple[dto.Team, int, dto.Level]] = field(default_factory=list)
     duplicate_key_calls: list[dto.KeyTime] = field(default_factory=list)
     wrong_key_calls: list[dto.KeyTime] = field(default_factory=list)
@@ -38,6 +40,8 @@ class GameViewMock(GameView):
             match task:
                 case SendPuzzle():
                     await self.send_puzzle(task.team, task.level)
+                case LevelLeft():
+                    self.level_left_calls.append((task.team, task.level))
                 case SendHint():
                     await self.send_hint(task.team, task.hint_number, task.level)
                 case DuplicateKey():
@@ -118,7 +122,7 @@ class GameViewMock(GameView):
         assert len(self.effects_calls) == 0
         assert_time_key(expected, actual)
         assert_effects_equal(
-            effects, action.Effects(level_up=True, id=uuid.uuid4(), next_level=next_level)
+            effects, action.Effects(level_up=True, id=uuid.uuid4(), next_level=[next_level])
         )
 
     def assert_correct_key_level_up_only(self, expected: dto.KeyTime) -> None:

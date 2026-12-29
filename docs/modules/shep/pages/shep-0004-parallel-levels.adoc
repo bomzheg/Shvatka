@@ -5,9 +5,9 @@
 |===
 | SHEP | 0004
 | Title | Parallel levels
-| Status | `Draft` — the model is agreed in issue #217; phases 1 and 2 are implemented, phase 3 is in progress
+| Status | `Draft` — the model is agreed in issue #217; phases 1 and 2 are implemented, phase 3 is in review
 | Created | 2026-08-12
-| Updated | 2026-12-24
+| Updated | 2026-12-29
 | Related | issue #217, PR #320, SHEP-0017, SHEP-0020, SHEP-0021
 |===
 
@@ -354,9 +354,8 @@ or authors will fall into it.
 opening level into every other level, each of which points at the finish.
 
 The scenario model version goes *1 → 2*, migrating `next_level: "x"` to
-`next_level: ["x"]` on read (`core/migration_utils/from_1_to_2`). The existing
-package of that name actually converts `models_0` to version 1, so it is renamed
-to `from_0_to_1` first. Stored games keep working untouched.
+`next_level: ["x"]` on read (`core/migration_utils/from_1_to_2`). The older
+package that converts `models_0` is `from_0_to_1`. Stored games keep working untouched.
 
 `next_level` names levels by `name_id`, which SHEP-0017 makes unique per game, so
 a target is never ambiguous.
@@ -485,6 +484,36 @@ available without topics.
 
 Key submission needs no change: auto-routing works and the reply names the branch.
 
+[[key-messages]]
+=== What the team is told about a correct key
+
+Today every correct key gets the same «Ключ верный! Поздравляю!», also when nothing
+visible follows it. Three cases get a message of their own, in the bot and on the web:
+
+[cols="2,3,3",options="header"]
+|===
+| Case | What it says | Draft text
+
+| *A branch closed and opened nothing*: its target waits for another branch, the finish
+  included. By a key or by a timer
+| The level is done and the team waits for another branch. Never what it waits for:
+  neither the target nor the level that holds it
+| «Уровень №5 пройден! Продолжение будет, когда закончите другую ветку.»
+
+| *A key with no effects*
+| The key is correct, but it has no effect
+| «Ключ верный, но никакого эффекта у него нет.»
+
+| *Only some keys of the condition are found*
+| How many keys of it the team has found, and that some are still not found. Never how
+  many are left, or how many there are
+| «Ключ верный! Найдено ключей: 2, но это ещё не все.»
+|===
+
+The last two don't depend on forks and help in any game. The engine has to tell them
+apart first: a condition already decides `SIGNIFICANT_ACTION` for a partial key, but
+`decision_to_parsed_key` turns it into the same empty effects as a key without any.
+
 [[alternatives]]
 === Alternatives considered
 
@@ -577,16 +606,26 @@ and 2 change no behaviour — the set always has one element — so they can lan
 | 3
 | `lane` (0 for every existing row), the `nominations` table and the target rule in
   the engine. No scenario can fork yet, so it changes no behaviour
-| 🔍 in review
+| ✅ done
 
 | 3
 | Fork: `next_level` as a list, `level_up` means "close the branch", the finish as a
   target. Rename `from_1_to_2` → `from_0_to_1`, scenario
-  version 1 → 2. Web handles two or more; the bot gets prefixes
-| ⏳ not started
+  version 1 → 2
+| 🔍 in review
+
+| 3
+| Web shows two or more branches in columns and reads `next_level` as a list; the bot
+  says which level a message is about and keeps the pins of the levels still open
+| 🔍 in review
 
 | 4
 | Validation — cross-level key uniqueness, fork targets, barrier reachability
+| ⏳ not started
+
+| 4
+| Messages about a closed branch that waits, a key with no effects and a partly found
+  condition — see <<key-messages>>
 | ⏳ not started
 
 | 5
@@ -603,12 +642,17 @@ and 2 change no behaviour — the set always has one element — so they can lan
 * *A key after the finish is refused* (`TeamAlreadyFinished`). The document did not say
   what happens to it; without the finish row it would be checked against the last
   level, where a routed key could bring the team back into the game.
-* *`branches` has no `lane` and no `name_id` yet.* `lane` is stored only from
-  phase 3, and until then branches come in the order they were opened. `name_id`
-  can give a location away, so it waits for the open question about branch names.
-
+* *`branches` has no `name_id` yet.* It can give a location away, so it waits for the
+  open question about branch names.
+* *The bot names the level only while several are open.* A team on a single level sees
+  the same messages as before. The answer to a typed key follows the same rule.
 * *Nominated targets hold other targets too.* The rule used to count open branches
   only, which in shape 4 opened a level together with one that leads to it.
+* *The levels of one fork don't hold each other.* With a way back from an arm to the
+  fork (5a → 4 → 5a, 5b), 5a reaches 5b, so by the rule alone the fork would never
+  open both. Targets nominated by the same branch open together.
+* *Version 1 ignored `next_level` without `level_up`; version 2 opens it.* The upgrade
+  drops such a `next_level`, so no stored game starts to fork by itself.
 * *A branch carries no slot id.* `lane` is enough for chains; the pool modes will add
   their own field if they need one.
 

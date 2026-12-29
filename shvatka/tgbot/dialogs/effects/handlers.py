@@ -31,6 +31,9 @@ async def process_level_up_change(
     manager: DialogManager,
 ):
     manager.dialog_data["level_up"] = not manager.dialog_data["level_up"]
+    if not manager.dialog_data["level_up"]:
+        # left here, it would open a level next to this one
+        manager.dialog_data["next_level"] = None
 
 
 @inject
@@ -39,11 +42,11 @@ async def effects_on_start(start_data: dict, manager: DialogManager):
     hints_: list[hints.AnyHint] = start_data.get("hints", [])
     bonus: float = start_data.get("bonus_minutes", 0)
     level_up: bool = start_data.get("level_up", False)
-    routed_level_up: str | None = start_data.get("next_level")
+    next_level: list[str] | None = start_data.get("next_level")
     level_id: str | None = start_data.get("level_id")
     game_id: str | None = start_data.get("game_id")
     manager.dialog_data["effect_id"] = effect_id
-    manager.dialog_data["next_level"] = routed_level_up
+    manager.dialog_data["next_level"] = next_level
     manager.dialog_data["bonus_minutes"] = bonus
     manager.dialog_data["level_up"] = level_up
     manager.dialog_data["hints"] = hints_
@@ -162,7 +165,7 @@ async def process_routed_level_id(
             "В игре сейчас следующие уровни: " + ", ".join(ids)
         )
         return
-    manager.dialog_data["next_level"] = name_id
+    manager.dialog_data["next_level"] = [name_id]
     await manager.switch_to(state=states.EffectsSG.menu)
 
 

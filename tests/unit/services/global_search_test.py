@@ -78,7 +78,7 @@ def _make_candidate() -> LevelWithGame:
             ]
         ),
         conditions=scn.Conditions([action.KeyWinCondition({"SH123"})]),
-        __model_version__=1,
+        __model_version__=2,
     )
     level = dto.Level(
         db_id=100,

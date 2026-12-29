@@ -1,5 +1,6 @@
 import asyncio
 import typing
+import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -7,11 +8,12 @@ import pytest_asyncio
 from adaptix import Retort
 from dishka import AsyncContainer
 
-from shvatka.core.games.level_leaver import LevelLeaver
+from shvatka.core.games.level_router import LevelRouter
 from shvatka.core.interfaces.clients.file_storage import FileGateway
 from shvatka.core.interfaces.current_game import CurrentGameProvider
 from shvatka.core.interfaces.dal.waiver import GameWaiversGetter
 from shvatka.core.models import dto
+from shvatka.core.models.dto import action
 from shvatka.core.models.dto.scn.game import RawGameScenario
 from shvatka.core.models.enums.played import Played
 from shvatka.core.players.player import join_team
@@ -26,12 +28,17 @@ from shvatka.infrastructure.db.dao.complex.waiver import WaiverApproverImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
 
 
+def leave_for(game: dto.FullGame, level_number: int | None) -> action.Effects:
+    next_level = [] if level_number is None else [game.levels[level_number].name_id]
+    return action.Effects(id=uuid.uuid4(), level_up=True, next_level=next_level)
+
+
 async def level_up(
     team: dto.Team, game: dto.FullGame, next_level_number: int | None, dao: HolderDao
 ) -> None:
     [level_time] = (await dao.level_time.get_position(team, game)).branches
-    await LevelLeaver(GamePlayerDaoImpl(dao), CurrentGameProviderMock(game))(
-        team, level_time, [next_level_number], at=datetime.now(tz_utc)
+    await LevelRouter(GamePlayerDaoImpl(dao), CurrentGameProviderMock(game))(
+        team, level_time, leave_for(game, next_level_number), at=datetime.now(tz_utc)
     )
 
 
@@ -107,7 +114,7 @@ async def finished_game(
     key_processor = KeyProcessor(
         dao=GamePlayerDaoImpl(dao),
         current_game=current_game,
-        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao), current_game),
+        level_router=LevelRouter(GamePlayerDaoImpl(dao), current_game),
     )
     await key_processor.submit_key(
         key="SHWRONG",
@@ -236,7 +243,7 @@ async def finished_routed_game(
     key_processor = KeyProcessor(
         dao=GamePlayerDaoImpl(dao),
         current_game=current_game,
-        level_leaver=LevelLeaver(GamePlayerDaoImpl(dao), current_game),
+        level_router=LevelRouter(GamePlayerDaoImpl(dao), current_game),
     )
     await key_processor.submit_key(
         key="SHWRONG",

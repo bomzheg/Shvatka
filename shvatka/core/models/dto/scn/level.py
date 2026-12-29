@@ -328,7 +328,7 @@ class LevelScenario:
     id: str
     time_hints: HintsList
     conditions: Conditions
-    __model_version__: Literal[1]
+    __model_version__: Literal[2]
 
     def __post_init__(self) -> None:
         if not self.conditions:

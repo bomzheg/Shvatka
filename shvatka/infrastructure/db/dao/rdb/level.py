@@ -190,20 +190,6 @@ class LevelDao(BaseDAO[models.Level]):
             return max_level.number_in_game
         return -1
 
-    async def get_by_number(self, game: dto.Game, level_number: int) -> dto.GamedLevel:
-        result = await self.session.execute(
-            select(models.Level)
-            .where(
-                models.Level.game_id == game.id,
-                models.Level.number_in_game == level_number,
-            )
-            .options(
-                joinedload(models.Level.author).joinedload(models.Player.user),
-            )
-        )
-        level: models.Level = result.scalar_one()
-        return level.to_gamed_dto(level.author.to_dto_user_prefetched())
-
     async def update_number_in_game(self, game_id: int) -> None:
         lvls: ScalarResult[models.Level] = await self.session.scalars(
             select(models.Level)

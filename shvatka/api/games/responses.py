@@ -174,8 +174,8 @@ class Effects:
     hints_: Sequence[hints.AnyHint]
     bonus_minutes: float
     level_up: bool
-    next_level: int | None
-    """number_in_game of the level the key routes to (resolved from name_id)."""
+    next_level: Sequence[int] | None
+    """number_in_game of the levels to open: null is the next one in order, [] is the finish."""
 
     @classmethod
     def from_core(
@@ -187,7 +187,11 @@ class Effects:
             bonus_minutes=core.bonus_minutes,
             level_up=core.level_up,
             next_level=(
-                level_numbers_by_name_id.get(core.next_level)
+                [
+                    level_numbers_by_name_id[name_id]
+                    for name_id in core.next_level
+                    if name_id in level_numbers_by_name_id
+                ]
                 if core.next_level is not None
                 else None
             ),
@@ -200,8 +204,8 @@ class EffectsWithNameId:
     hints_: Sequence[hints.AnyHint]
     bonus_minutes: float
     level_up: bool
-    next_level: str | None
-    """name_id of the level the key routes to."""
+    next_level: Sequence[str] | None
+    """name_id of the levels to open: null is the next one in order, [] is the finish."""
 
     @classmethod
     def from_core(cls, core: action.Effects) -> "EffectsWithNameId":
@@ -373,6 +377,8 @@ class GameEvent:
 class Branch:
     level_number: int
     level_time_id: int
+    lane: int
+    """The column to show it in: stays the same while the team moves on along the branch."""
     started_at: datetime
     hints: list[hints.TimeHint]
     is_last_hint_shown: bool
@@ -383,6 +389,7 @@ class Branch:
         return cls(
             level_number=core.level_number,
             level_time_id=core.level_time_id,
+            lane=core.lane,
             started_at=core.started_at,
             hints=core.hints,
             is_last_hint_shown=core.is_last_hint_shown,
@@ -393,7 +400,7 @@ class Branch:
 class CurrentHintResponse:
     game_id: int
     branches: list[Branch]
-    """The levels the team has open; empty once it has finished."""
+    """The levels the team has open, ordered by lane; empty once it has finished."""
     is_finished: bool
     typed_keys: list[KeyWithEffects]
     events: list[GameEvent]
@@ -455,6 +462,8 @@ class InsertedKey:
     at: datetime | None
     effects: list[Effects]
     game_finished: bool
+    level_number: int | None
+    """The level the key belongs to; null unless the team had several open."""
 
 
 @dataclass(kw_only=True)

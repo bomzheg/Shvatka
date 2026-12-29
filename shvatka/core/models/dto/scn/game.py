@@ -20,7 +20,7 @@ GAME_WIDE_KEY = "game_wide"
 class GameScenario:
     name: str
     levels: list[LevelScenario]
-    __model_version__: Literal[1]
+    __model_version__: Literal[2]
     game_wide: GameWideScenario = field(default_factory=GameWideScenario, kw_only=True)
 
     def __post_init__(self) -> None:
@@ -34,16 +34,15 @@ class GameScenario:
             )
         for level in self.levels:
             for effect in level.get_effects():
-                if not effect.is_routed_level_up():
-                    continue
-                if effect.next_level not in levels_ids:
+                missing = [name for name in effect.next_level or () if name not in levels_ids]
+                if missing:
                     raise exceptions.GameError(
                         text=f"Level {level.id} contains condition "
-                        f"with next level {effect.next_level}, "
+                        f"with next level {missing}, "
                         f"but there is not any level with such id. "
                         f"Existed levels is {levels_ids}",
                         notify_user=f"Уровень {level.id} ведёт на уровень "
-                        f"{effect.next_level}, которого нет в игре",
+                        f"{', '.join(missing)}, которого нет в игре",
                     )
         check_game_wide_not_in_levels(self.levels, self.game_wide)
 

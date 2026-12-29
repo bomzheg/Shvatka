@@ -306,7 +306,7 @@ async def save_level(
         id=id_,
         time_hints=scn.HintsList.parse(time_hints),
         conditions=conditions,
-        __model_version__=1,
+        __model_version__=2,
     )
     if (level_db_id := data.get("level_db_id")) is not None:
         level = await edit_level(level_db_id, level_scn, identity)
@@ -449,7 +449,7 @@ async def process_effects_condition_result(
 
     effect_id = result.get("effect_id")
     if effect_id:
-        next_level: str | None = result.get("next_level")
+        next_level: list[str] | None = result.get("next_level")
         bonus_minutes: float = result.get("bonus_minutes", 0.0)
         level_up: bool = result.get("level_up", False)
         hints_: list[hints.AnyHint] = result.get("hints", [])

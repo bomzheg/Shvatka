@@ -4,6 +4,7 @@ from dishka import FromDishka
 from dishka.integrations.aiogram_dialog import inject
 
 from shvatka.core.models.dto import hints
+from shvatka.tgbot.views.level import render_route
 
 
 @inject
@@ -13,11 +14,12 @@ async def get_effects(dialog_manager: DialogManager, retort: FromDishka[Retort],
     )
     bonus: float = dialog_manager.dialog_data["bonus_minutes"]
     level_up: bool = dialog_manager.dialog_data["level_up"]
-    routed_level_up: str | None = dialog_manager.dialog_data["next_level"]
+    next_level: list[str] | None = dialog_manager.dialog_data["next_level"]
     return {
         "bonus_minutes": bonus,
         "level_up": level_up,
-        "next_level": routed_level_up,
+        "next_level": next_level,
+        "route": render_route(level_up, next_level),
         "hints": hints_,
         "level_id": dialog_manager.dialog_data.get("level_id", None),
         "game_id": dialog_manager.dialog_data.get("game_id", None),

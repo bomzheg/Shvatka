@@ -415,6 +415,7 @@ async def insert_key(
         raise HTTPException(status_code=500, detail="not implemented state found")
     game = await current_game.get_required_full_game()
     level_numbers_by_name_id = {level.name_id: level.number_in_game for level in game.levels}
+    key_level = shown_key.level if isinstance(shown_key, EffectsKey) else None
     return responses.InsertedKey(
         text=shown_key.key.text,
         is_duplicate=shown_key.key.is_duplicate,
@@ -426,6 +427,7 @@ async def insert_key(
             if isinstance(task, EffectsKey)
         ],
         game_finished=any(isinstance(task, GameFinished) for task in tasks),
+        level_number=key_level.number_in_game if key_level is not None else None,
     )
 
 

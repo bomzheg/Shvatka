@@ -114,7 +114,8 @@ omit = [
     "shvatka/infrastructure/crawler/game_scn/*",
     "shvatka/infrastructure/crawler/teams/*",
     # one-time migration of stored scenarios from format 0 to 1
-    "shvatka/core/migration_utils/*",
+    "shvatka/core/migration_utils/from_0_to_1/*",
+    "shvatka/core/migration_utils/models_0/*",
     # maintenance scripts over prod data
     "shvatka/infrastructure/empty_file_repairer.py",
     "shvatka/infrastructure/file_id_updater.py",

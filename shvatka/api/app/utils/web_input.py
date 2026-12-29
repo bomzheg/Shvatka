@@ -26,6 +26,7 @@ from shvatka.core.views.game import (
     GameView,
     GameViewPreparer,
     InputContainer,
+    LevelLeft,
     LevelTestCompleted,
     LevelUp,
     NewOrg,
@@ -85,6 +86,8 @@ class WebGameView(GameView):
                 await self.effects(task.team, task.effects)
             case DuplicateKey() | WrongKey() | EffectsKey():
                 pass  # already in the http response the api built from these
+            case LevelLeft():
+                pass  # the levels opened instead have a push of their own
             case _:
                 typing.assert_never(task)
 
@@ -110,7 +113,7 @@ class WebGameView(GameView):
                 body=(
                     f"{team.name}: последняя подсказка уровня {self._level_label(level)}"
                     if is_last
-                    else f"{team.name}: подсказка #{hint_number}"
+                    else f"{team.name}: подсказка #{hint_number} уровня {self._level_label(level)}"
                 ),
                 url="/games/running",
                 tag=f"hint-{team.id}",

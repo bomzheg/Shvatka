@@ -63,6 +63,10 @@ class Position:
     def is_finished(self) -> bool:
         return not self.branches
 
+    @property
+    def is_parallel(self) -> bool:
+        return len(self.branches) > 1
+
     def get_branch(self, level_time_id: int) -> LevelTime | None:
         """None if the team has left that level."""
         for branch in self.branches:
@@ -72,6 +76,9 @@ class Position:
 
     def opened_since(self, previous: Position) -> list[LevelTime]:
         return [b for b in self.branches if previous.get_branch(b.id) is None]
+
+    def left_since(self, previous: Position) -> list[LevelTime]:
+        return previous.opened_since(self)
 
 
 def get_finish_time(level_times: Iterable[LevelTime]) -> datetime | None:

@@ -69,7 +69,7 @@ def create_level(timer_minutes: int = 30) -> dto.Level:
                     action.KeyEffectsCondition(keys={"SHB1"}, effects=BONUS_EFFECTS),
                 ]
             ),
-            __model_version__=1,
+            __model_version__=2,
         ),
         game_id=1,
         number_in_game=0,

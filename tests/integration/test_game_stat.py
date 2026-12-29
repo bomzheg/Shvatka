@@ -3,7 +3,7 @@ from itertools import pairwise
 
 import pytest
 
-from shvatka.core.games.level_leaver import LevelLeaver
+from shvatka.core.games.level_router import LevelRouter
 from shvatka.core.models import dto
 from shvatka.core.services.game_stat import (
     get_game_spy,
@@ -15,7 +15,7 @@ from shvatka.infrastructure.db.dao.complex.game_play import GamePlayerDaoImpl
 from shvatka.infrastructure.db.dao.complex.key_log import TypedKeyGetterImpl
 from shvatka.infrastructure.db.dao.complex.level_times import GameStatImpl
 from shvatka.infrastructure.db.dao.holder import HolderDao
-from tests.fixtures.game_fixtures import CurrentGameProviderMock, level_up
+from tests.fixtures.game_fixtures import CurrentGameProviderMock, leave_for, level_up
 from tests.fixtures.identity import MockIdentityProvider
 from tests.mocks.datetime_mock import ClockMock
 
@@ -125,10 +125,10 @@ async def test_level_up_closes_the_level_it_leaves(
 ):
     [first] = (await dao.level_time.get_position(gryffindor, started_game)).branches
     left_at = [first.start_at + timedelta(minutes=m) for m in (10, 25)]
-    leave = LevelLeaver(GamePlayerDaoImpl(dao), CurrentGameProviderMock(started_game))
+    leave = LevelRouter(GamePlayerDaoImpl(dao), CurrentGameProviderMock(started_game))
     for level_number, at in zip([1, None], left_at, strict=True):
         [level_time] = (await dao.level_time.get_position(gryffindor, started_game)).branches
-        await leave(gryffindor, level_time, [level_number], at)
+        await leave(gryffindor, level_time, leave_for(started_game, level_number), at)
     await dao.commit()
 
     moved = await check_dao.level_time.get_team_level_times(gryffindor, started_game)

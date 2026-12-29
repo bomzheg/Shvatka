@@ -110,12 +110,6 @@ class GamePlayerDao(
     async def finish(self, game: dto.Game) -> None:
         raise NotImplementedError
 
-    async def get_next_level(self, level: dto.Level, game: dto.Game) -> dto.Level:
-        raise NotImplementedError
-
-    async def get_level_by_name(self, level_name: str, game: dto.Game) -> dto.Level | None:
-        raise NotImplementedError
-
     async def get_level_time_by_id(
         self, id_: int, team: dto.Team, game: dto.Game
     ) -> dto.LevelTime:

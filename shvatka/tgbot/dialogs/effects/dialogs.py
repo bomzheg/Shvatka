@@ -43,12 +43,8 @@ effects = Dialog(
             "💸Штраф"
             "{% endif %}: {{bonus_minutes}} минут\n"
             "{% endif %}"
-            "{% if level_up %}"
-            "{% if next_level %}"
-            "🔀Переход на уровень {{next_level}}"
-            "{% else %}"
-            "🚩Переход на следующий уровень"
-            "{% endif %}"
+            "{% if route %}"
+            "🔀{{route | capitalize}}"
             "{% endif %}"
         ),
         SwitchTo(
@@ -106,7 +102,7 @@ effects = Dialog(
         preview_data=PREVIEW_EFFECTS_DATA,
     ),
     Window(
-        Jinja("🔀Переход на уровень:\n{{next_level}}"),
+        Jinja("🔀Переход на уровень:\n{{(next_level or []) | join(', ')}}"),
         TextInput(
             type_factory=check_level_id,
             on_error=not_correct_id,

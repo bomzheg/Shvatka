@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from shvatka.core.config.constants import TIME_TO_PREPARING_GAME
 from shvatka.core.models.enums import GameStatus
 from shvatka.core.models.enums.game_status import ACTIVE_STATUSES, EDITABLE_STATUSES
+from shvatka.core.utils import exceptions
 from shvatka.core.utils.datetime_utils import tz_game, tz_utc
 
 from . import hints
@@ -124,6 +126,15 @@ class FullGame(Game):
 
     def get_hint(self, level_number: int, hint_number: int) -> hints.TimeHint:
         return self.levels[level_number].get_hint(hint_number)
+
+    def get_level_numbers(self, name_ids: Iterable[str]) -> list[int]:
+        numbers = {level.name_id: number for number, level in enumerate(self.levels)}
+        # a repeated name must not open its level twice
+        unique = dict.fromkeys(name_ids)
+        for name_id in unique:
+            if name_id not in numbers:
+                raise exceptions.ScenarioNotCorrect(text="Level name not found", name_id=name_id)
+        return [numbers[name_id] for name_id in unique]
 
     @property
     def hints_count(self) -> int:

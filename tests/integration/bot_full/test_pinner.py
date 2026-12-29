@@ -221,3 +221,20 @@ async def test_unpins_are_spread_out(
     assert [1, 2, 3] == [
         request.message_id for request in requests(bot_session, "unpinChatMessage")
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_left_level_takes_only_its_own_pins(
+    pinner: MessagePinner, bot_session: BaseSession, instant: None
+):
+    await pinner.pin(CHAT_ID, [message(1)], PinCategory.level, level_number=1)
+    await pinner.pin(CHAT_ID, [message(2)], PinCategory.level, level_number=11)
+    await pinner.pin(CHAT_ID, [message(3)], PinCategory.level, level_number=1)
+
+    await pinner.unpin(CHAT_ID, PinCategory.level, level_number=1)
+    assert [1, 3] == [request.message_id for request in requests(bot_session, "unpinChatMessage")]
+
+    await pinner.unpin(CHAT_ID, PinCategory.level)
+    assert [1, 3, 2] == [
+        request.message_id for request in requests(bot_session, "unpinChatMessage")
+    ]

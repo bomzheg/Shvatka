@@ -161,13 +161,6 @@ class GamePlayerDaoImpl(GamePlayerDao):
     ) -> list[dto.SecondaryOrganizer]:
         return await self.dao.organizer.get_orgs(game)
 
-    async def get_next_level(self, level: dto.Level, game: dto.Game) -> dto.Level:
-        assert level.number_in_game is not None
-        return await self.dao.level.get_by_number(game=game, level_number=level.number_in_game + 1)
-
-    async def get_level_by_name(self, level_name: str, game: dto.Game) -> dto.Level | None:
-        return await self.dao.level.get_by_game_and_name_id(game, level_name)
-
     async def commit(self) -> None:
         await self.dao.commit()
 

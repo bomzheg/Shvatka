@@ -534,13 +534,14 @@ class GamePlayDaoImpl(GamePlayDao):
         position = dto.Position.from_level_times(await self.get_level_times(identity))
         now = datetime.now(tz=tz_utc)
         branches: list[BranchHints] = []
-        for level_time in position.branches:
+        for level_time in sorted(position.branches, key=lambda b: b.lane):
             level = game.levels[level_time.level_number]
             shown = level.get_hints_for_timedelta(now - level_time.start_at)
             branches.append(
                 BranchHints(
                     level_number=level_time.level_number,
                     level_time_id=level_time.id,
+                    lane=level_time.lane,
                     started_at=level_time.start_at,
                     hints=shown,
                     is_last_hint_shown=level.is_last_hint_shown(len(shown)),

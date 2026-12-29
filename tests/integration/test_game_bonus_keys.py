@@ -13,7 +13,7 @@ from shvatka.core.games.editor_interactors import (
     GameWideReaderInteractor,
 )
 from shvatka.core.games.interactors import CheckKeyInteractor
-from shvatka.core.games.level_leaver import LevelLeaver
+from shvatka.core.games.level_router import LevelRouter
 from shvatka.core.games.results import resolve_bonus_levels
 from shvatka.core.interfaces.clients.file_storage import FileGateway
 from shvatka.core.levels.interactors import CreateLevelInteractor, EditLevelInteractor
@@ -141,7 +141,7 @@ def build_key_checker(
         key_processor=KeyProcessor(
             dao=GamePlayerDaoImpl(dao),
             current_game=current_game,
-            level_leaver=LevelLeaver(GamePlayerDaoImpl(dao), current_game),
+            level_router=LevelRouter(GamePlayerDaoImpl(dao), current_game),
         ),
     )
 

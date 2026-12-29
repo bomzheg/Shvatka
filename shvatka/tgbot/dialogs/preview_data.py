@@ -19,6 +19,7 @@ from shvatka.core.models.enums import GameStatus
 from shvatka.core.models.enums.played import Played
 from shvatka.core.utils.datetime_utils import tz_utc
 from shvatka.core.views.texts import PERMISSION_EMOJI
+from shvatka.tgbot.views.level import render_route
 
 PREVIEW_NOW = datetime(2024, 5, 18, 18, 0, tzinfo=tz_utc)
 
@@ -253,7 +254,7 @@ PREVIEW_ROUTED_EFFECTS = action.Effects(
     hints_=[hints.TextHint(text="Бонусная подсказка")],
     bonus_minutes=-5.0,
     level_up=True,
-    next_level="Fluttershy",
+    next_level=["Fluttershy"],
 )
 PREVIEW_TIMER = action.LevelTimerEffectsCondition(action_time=30, effects=PREVIEW_EFFECTS)
 PREVIEW_TIMERS = [PREVIEW_TIMER]
@@ -268,6 +269,7 @@ PREVIEW_EFFECTS_DATA = {
     "bonus_minutes": PREVIEW_ROUTED_EFFECTS.bonus_minutes,
     "level_up": PREVIEW_ROUTED_EFFECTS.level_up,
     "next_level": PREVIEW_ROUTED_EFFECTS.next_level,
+    "route": render_route(PREVIEW_ROUTED_EFFECTS.level_up, PREVIEW_ROUTED_EFFECTS.next_level),
     "hints": PREVIEW_ROUTED_EFFECTS.hints_,
     "level_id": "Pinky Pie",
     "game_id": 1,
@@ -282,7 +284,7 @@ PREVIEW_LEVEL = dto.Level(
         id="Pinky Pie",
         time_hints=HintsList(PREVIEW_TIME_HINTS),
         conditions=Conditions([action.KeyWinCondition(PREVIEW_KEYS)]),
-        __model_version__=1,
+        __model_version__=2,
     ),
     game_id=PREVIEW_GAME.id,
     number_in_game=0,

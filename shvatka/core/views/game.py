@@ -53,10 +53,18 @@ class WrongKey(KeyShown):
 @dataclass(frozen=True)
 class EffectsKey(KeyShown):
     effects: action.Effects
+    level: dto.Level | None = None
+    """The level the key belongs to; None unless the team has several open."""
 
 
 @dataclass(frozen=True)
 class SendPuzzle(ViewTask):
+    team: dto.Team
+    level: dto.Level
+
+
+@dataclass(frozen=True)
+class LevelLeft(ViewTask):
     team: dto.Team
     level: dto.Level
 
@@ -84,6 +92,8 @@ class ShowEffects(ViewTask):
     team: dto.Team
     effects: action.Effects
     input_container: InputContainer
+    level: dto.Level | None = None
+    """The level it happened on; None unless the team has several open."""
 
 
 AnyViewTask = (
@@ -91,6 +101,7 @@ AnyViewTask = (
     | WrongKey
     | EffectsKey
     | SendPuzzle
+    | LevelLeft
     | SendHint
     | GameFinished
     | GameFinishedByAll

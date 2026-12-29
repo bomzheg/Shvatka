@@ -155,16 +155,12 @@ class GameScenarioTransitionsInteractor:
             routed = [
                 c
                 for c in level.scenario.conditions.get_effects_key_conditions()
-                if c.effects.is_routed_level_up()
+                if c.effects.next_level or c.effects.is_routed_level_up()
             ]
             for condition in routed:
-                assert condition.effects.next_level is not None
-                routed_transitions.append(
-                    dto.Transition(
-                        level.name_id,
-                        condition.effects.next_level,
-                        self.print_condition(condition),
-                    )
+                routed_transitions.extend(
+                    dto.Transition(level.name_id, target, self.print_condition(condition))
+                    for target in condition.effects.next_level or [TransitionsPrinter.FINISH_NAME]
                 )
                 levels_conditions[level.name_id].append((self.print_condition(condition), True))
             prev_level = level

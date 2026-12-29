@@ -68,6 +68,7 @@ class GameStatWithBonuses:
 class BranchHints:
     level_number: int
     level_time_id: int
+    lane: int
     started_at: datetime
     hints: list[hints.TimeHint]
     is_last_hint_shown: bool
@@ -81,7 +82,7 @@ class BranchHints:
 class CurrentHintsAndKeys:
     game_id: int
     branches: list[BranchHints]
-    """The levels the team has open, in the order it reached them."""
+    """The levels the team has open, ordered by lane."""
     is_finished: bool
     typed_keys: list[dto.InsertedKey]
     events: list[Event]

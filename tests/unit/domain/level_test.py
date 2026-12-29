@@ -36,7 +36,7 @@ def level_one_key(hints_: scn.HintsList) -> scn.LevelScenario:
                 ),
             ]
         ),
-        __model_version__=1,
+        __model_version__=2,
     )
 
 
@@ -57,7 +57,7 @@ def level_three_keys(hints_: scn.HintsList) -> scn.LevelScenario:
                 ),
             ]
         ),
-        __model_version__=1,
+        __model_version__=2,
     )
 
 
@@ -68,7 +68,7 @@ def test_create_level_without_conditions(hints_: scn.HintsList):
             id="test",
             time_hints=hints_,
             conditions=[],
-            __model_version__=1,
+            __model_version__=2,
         )
 
 
@@ -84,7 +84,7 @@ def test_create_level_timer_level_up(hints_: scn.HintsList):
                 )
             ]
         ),
-        __model_version__=1,
+        __model_version__=2,
     )
     assert level.hints_count == 2
     assert level.conditions.get_force_level_up_time() == timedelta(minutes=10)
@@ -103,7 +103,7 @@ def test_create_level_with_unreachable_hints(hints_: scn.HintsList):
                     )
                 ]
             ),
-            __model_version__=1,
+            __model_version__=2,
         )
 
 
